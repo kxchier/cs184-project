@@ -201,9 +201,18 @@ async function start() {
   const baselineMaterial = new THREE.LineDashedMaterial({
     color: '#623b79', dashSize: size * 0.055, gapSize: size * 0.035, depthTest: false, depthWrite: false,
   });
-  const boundaryMaterial = new THREE.LineBasicMaterial({ color: '#52616b' });
-  const attachmentMaterial = new THREE.LineBasicMaterial({ color: '#25675f' });
-  const ridgeMaterial = new THREE.LineBasicMaterial({ color: '#43546b' });
+  // Butterfly-only palette. Keep page and wing surfaces opaque and the fold lines depth-tested.
+  const butterflyPageMaterial = new THREE.MeshStandardMaterial({
+    color: '#f0f2f3', side: THREE.DoubleSide, roughness: 0.85,
+    polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
+  });
+  const butterflyWingMaterials = ['#bc7656', '#d59a68'].map(color => new THREE.MeshStandardMaterial({
+    color, side: THREE.DoubleSide, roughness: 0.85,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+  }));
+  const boundaryMaterial = new THREE.LineBasicMaterial({ color: '#663e31' });
+  const attachmentMaterial = new THREE.LineBasicMaterial({ color: '#2e5a66' });
+  const ridgeMaterial = new THREE.LineBasicMaterial({ color: '#593629' });
   const confirmedMaterial = new THREE.PointsMaterial({ color: '#b92424', size: size * 0.055, depthTest: false });
   const candidateMaterial = new THREE.PointsMaterial({ color: '#b87800', size: size * 0.04, depthTest: false });
   const modeSettings = { triangle: null, butterfly: { model: 'rigid', overlay: false } };
@@ -232,13 +241,13 @@ async function start() {
   }
 
   function renderButterfly({ mesh, positions, pages: pagePoints, contactRecords }) {
-    for (const [panel, surface] of panels.entries()) {
-      const page = new THREE.Mesh(new THREE.BufferGeometry(), pages[panel].material);
+    for (const [panel, wingMaterial] of butterflyWingMaterials.entries()) {
+      const page = new THREE.Mesh(new THREE.BufferGeometry(), butterflyPageMaterial);
       butterflyObjects.add(page);
       setSurface(page, pagePoints[panel], [0, 1, 2, 0, 2, 3]);
       const indices = mesh.triangles.filter(face => face.panel === panel).flatMap(face => face.ids);
       for (const [group, vertices, material] of [
-        [butterflyObjects, positions, surface.material],
+        [butterflyObjects, positions, wingMaterial],
         [butterflyReference, mesh.reference, overlay[panel].material],
       ]) {
         const wing = new THREE.Mesh(new THREE.BufferGeometry(), material);
