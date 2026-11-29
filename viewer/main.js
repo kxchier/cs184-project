@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { butterflyState } from './butterfly-state.js';
 import { solve, validate } from './model.js';
 import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeReport, reportCSV } from './flexible.js';
 
@@ -129,7 +130,29 @@ async function start() {
   const exact = document.querySelector('#exact-angle');
   let generation=0, currentReport=null;
   const modelMode=document.querySelector('#model-mode');
+  const flexibleOption = modelMode.querySelector('option[value="flexible"]');
+  const triangleFlexibleLabel = flexibleOption.text;
   const solverStatus=document.querySelector('#solver-status');
+  const geometryMode = document.querySelector('#geometry-mode');
+  const overlayControl = document.querySelector('#reference-overlay');
+  const butterflyAngle = document.querySelector('#butterfly-angle');
+  const butterflyLevel = document.querySelector('#butterfly-level');
+  const butterflyGravity = document.querySelector('#butterfly-gravity');
+  const butterflyContact = document.querySelector('#butterfly-contact');
+  const triangleUI = ['#triangle-angle', '#triangle-details'].map(id => document.querySelector(id));
+  const butterflyUI = ['#butterfly-controls', '#butterfly-diagnostics'].map(id => document.querySelector(id));
+  const triangleObjects = new THREE.Group();
+  triangleObjects.add(...pages, ...panels, ...hinges, ...freeEdges, ...overlay, ...curves, ...landmarks.map(item => item.marker));
+  const butterflyObjects = new THREE.Group();
+  const butterflyReference = new THREE.Group();
+  scene.add(triangleObjects, butterflyObjects, butterflyReference);
+  const boundaryMaterial = new THREE.LineBasicMaterial({ color: '#52616b' });
+  const attachmentMaterial = new THREE.LineBasicMaterial({ color: '#25675f' });
+  const ridgeMaterial = new THREE.LineBasicMaterial({ color: '#43546b' });
+  const confirmedMaterial = new THREE.PointsMaterial({ color: '#b92424', size: size * 0.055, depthTest: false });
+  const candidateMaterial = new THREE.PointsMaterial({ color: '#b87800', size: size * 0.04, depthTest: false });
+  let activeGeometry = 'triangle';
+  const modeSettings = { triangle: null, butterfly: { model: 'rigid', overlay: false } };
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
   function renderMesh(mesh,positions) {
     const points=Array.from({length:positions.length/3},(_,i)=>positions.slice(i*3,i*3+3));
@@ -144,6 +167,115 @@ async function start() {
       p[key].forEach((v,i)=>row.cells[i+1].textContent=v.toFixed(5));
     }
   }
+  function clearButterfly() {
+    for (const group of [butterflyObjects, butterflyReference]) {
+      for (const object of [...group.children]) {
+        group.remove(object);
+        object.geometry.dispose();
+      }
+    }
+    butterflyContact.textContent = '';
+  }
+
+  function renderButterfly({ mesh, positions, pages: pagePoints, contactRecords }) {
+    for (const [panel, surface] of panels.entries()) {
+      const page = new THREE.Mesh(new THREE.BufferGeometry(), pages[panel].material);
+      butterflyObjects.add(page);
+      setSurface(page, pagePoints[panel], [0, 1, 2, 0, 2, 3]);
+      const indices = mesh.triangles.filter(face => face.panel === panel).flatMap(face => face.ids);
+      for (const [group, vertices, material] of [
+        [butterflyObjects, positions, surface.material],
+        [butterflyReference, mesh.reference, overlay[panel].material],
+      ]) {
+        const wing = new THREE.Mesh(new THREE.BufferGeometry(), material);
+        group.add(wing);
+        setSurface(wing, Array.from({ length: vertices.length / 3 }, (_, i) => vertices.slice(3*i, 3*i+3)), indices);
+      }
+    }
+
+    function drawChain(ids, material, closed = false) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(ids.flatMap(id => positions.slice(3*id, 3*id+3)), 3));
+      butterflyObjects.add(closed ? new THREE.LineLoop(geometry, material) : new THREE.Line(geometry, material));
+    }
+    mesh.boundaries.forEach(ids => drawChain(ids, boundaryMaterial, true));
+    mesh.attachments.forEach(ids => drawChain(ids, attachmentMaterial));
+    drawChain(mesh.ridge, ridgeMaterial);
+
+    for (const [confirmed, material] of [[true, confirmedMaterial], [false, candidateMaterial]]) {
+      const points = contactRecords.filter(hit => (hit.confidence === 'confirmed') === confirmed)
+        .flatMap(hit => hit.points_m.flat());
+      if (points.length) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+        const witnesses = new THREE.Points(geometry, material);
+        witnesses.renderOrder = confirmed ? 11 : 10;
+        butterflyObjects.add(witnesses);
+      }
+    }
+  }
+
+  async function updateButterfly() {
+    const token = ++generation;
+    clearButterfly();
+    solverStatus.classList.remove('unconverged');
+    solverStatus.textContent = 'Preparing butterfly at a fixed angle…';
+    // Yield once so a newer control event can supersede this update. The state API solves synchronously.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (token !== generation) return;
+    try {
+      const state = butterflyState(config, {
+        angle: Number(butterflyAngle.value), level: Number(butterflyLevel.value),
+        gravity: butterflyGravity.checked, flexible: modelMode.value === 'flexible',
+      });
+      renderButterfly(state);
+      const { solver } = state;
+      solverStatus.classList.toggle('unconverged', solver.status === 'failed');
+      solverStatus.textContent = solver.status === 'failed'
+        ? `UNCONVERGED — showing rigid reference. ${solver.reason ?? 'Solve failed.'}`
+        : solver.status === 'converged'
+          ? `Converged static equilibrium · ${solver.iterations} iterations · residual ${solver.residual_N_m2.toExponential(2)} N/m²`
+          : 'Rigid geometric reference · no material simulation';
+      butterflyContact.textContent = state.contactStatus +
+        (state.complete && state.confirmed && state.uncertain ? ' · Unresolved contact candidate' : '');
+    } catch (error) {
+      clearButterfly();
+      solverStatus.textContent = `Butterfly unavailable — ${error.message}`;
+      solverStatus.classList.add('unconverged');
+      butterflyContact.textContent = 'Geometric check unavailable';
+    }
+  }
+
+  function updateSelectedGeometry() {
+    if (activeGeometry === 'butterfly') updateButterfly();
+    else update(Number(exact.value));
+  }
+
+  geometryMode.addEventListener('change', () => {
+    if (geometryMode.value === activeGeometry) return;
+    generation++;
+    currentReport = null;
+    exports.forEach(button => { button.disabled = true; });
+    modeSettings[activeGeometry] = { model: modelMode.value, overlay: overlayControl.checked };
+    activeGeometry = geometryMode.value;
+    const butterfly = activeGeometry === 'butterfly';
+    modelMode.value = modeSettings[activeGeometry].model;
+    flexibleOption.text = butterfly ? 'Flexible static equilibrium' : triangleFlexibleLabel;
+    overlayControl.checked = modeSettings[activeGeometry].overlay;
+    triangleUI.forEach(group => { group.hidden = butterfly; });
+    butterflyUI.forEach(group => { group.hidden = !butterfly; });
+    triangleObjects.visible = !butterfly;
+    butterflyReference.visible = butterfly && overlayControl.checked;
+    renderer.domElement.setAttribute('aria-label', butterfly
+      ? '3D book pages and butterfly V-fold wings' : '3D book pages and triangular V-fold panels');
+    clearButterfly();
+    solverStatus.classList.remove('unconverged');
+    solverStatus.textContent = '';
+    // The slider holds the accepted angle; the exact field can contain an unfinished draft.
+    if (!butterfly) exact.value = slider.value;
+    updateSelectedGeometry();
+  });
+
   async function update(angle) {
     const token=++generation;
     currentReport=null;exports.forEach(button=>button.disabled=true);
@@ -195,17 +327,32 @@ async function start() {
       exports.forEach(button=>button.disabled=false);
     }catch(error) {if(token===generation) {solverStatus.textContent=error.message;solverStatus.classList.add('unconverged');}}
   }
-  for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
-  document.querySelector('#reference-overlay').addEventListener('change',event=>overlay.forEach(mesh=>mesh.visible=event.target.checked));
+  modelMode.addEventListener('change', updateSelectedGeometry);
+  for (const id of ['mass', 'bending', 'stretching', 'resolution', 'gravity']) {
+    document.querySelector('#'+id).addEventListener('change', () => {
+      if (activeGeometry === 'triangle') update(Number(exact.value));
+    });
+  }
+  for (const control of [butterflyAngle, butterflyLevel, butterflyGravity]) {
+    control.addEventListener('change', () => {
+      if (activeGeometry === 'butterfly') updateButterfly();
+    });
+  }
+  overlayControl.addEventListener('change', event => {
+    if (activeGeometry === 'butterfly') butterflyReference.visible = event.target.checked;
+    else overlay.forEach(mesh => mesh.visible = event.target.checked);
+  });
   function download(format) {
-    if(!currentReport)return;
+    if(activeGeometry !== 'triangle' || !currentReport)return;
     const blob=new Blob([format==='json'?JSON.stringify(currentReport,null,2):reportCSV([currentReport])],{type:format==='json'?'application/json':'text/csv'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`vfold-${modelMode.value}-${exact.value}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   exports[0].addEventListener('click',()=>download('json'));exports[1].addEventListener('click',()=>download('csv'));
-  slider.addEventListener('input', () => update(Number(slider.value)));
+  slider.addEventListener('input', () => {
+    if (activeGeometry === 'triangle') update(Number(slider.value));
+  });
   exact.addEventListener('input', () => {
-    if (exact.value !== '' && exact.validity.valid) update(Number(exact.value));
+    if (activeGeometry === 'triangle' && exact.value !== '' && exact.validity.valid) update(Number(exact.value));
   });
   update(90);
   function resize() {
