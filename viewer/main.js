@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { buildButterflyMesh } from './butterfly-mesh.js';
+import { bookPages } from '../geometry/geometry-validity.js';
 import { butterflyState } from './butterfly-state.js';
 import { solve, validate } from './model.js';
 import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeReport, reportCSV } from './flexible.js';
@@ -30,7 +32,54 @@ async function start() {
   controls.enableDamping = true;
   controls.minDistance = size * 0.5;
   controls.maxDistance = size * 15;
+  let activeGeometry = 'triangle';
+  let triangleView;
+  const butterflyTarget = new THREE.Vector3(0, size * 0.35, size * 0.25);
+  const butterflyOffset = new THREE.Vector3(0, size * 4.8, size * 1.6).sub(butterflyTarget);
+  let butterflyBounds, butterflyPresetPosition;
+  function setModeCamera(position, target) {
+    // Clear residual orbit and pan damping before applying a different mode's pose.
+    controls.enableDamping = false;
+    controls.update();
+    camera.position.copy(position);
+    controls.target.copy(target);
+    controls.enableDamping = true;
+    controls.update();
+  }
+  function fitButterflyCamera() {
+    if (!butterflyBounds) {
+      // Fit both supported angles once so angle and solver changes never move the camera.
+      butterflyBounds = [60, 90].flatMap(angle => {
+        const { reference } = buildButterflyMesh(config, angle);
+        const wings = Array.from({ length: reference.length / 3 }, (_, i) => reference.slice(3*i, 3*i+3));
+        return [...bookPages(config, angle).flat(), ...wings].map(point =>
+          new THREE.Vector3(...point).sub(butterflyTarget));
+      });
+    }
+
+    const back = butterflyOffset.clone().normalize();
+    const right = camera.up.clone().cross(back).normalize();
+    const up = back.clone().cross(right);
+    // Reserve 8% of each half-frame; a point toward the camera has less available depth.
+    const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2)) * 0.92;
+    const halfWidth = halfHeight * camera.aspect;
+    let distance = butterflyOffset.length();
+    for (const point of butterflyBounds) {
+      const towardCamera = point.dot(back);
+      distance = Math.max(distance, towardCamera + Math.max(
+        Math.abs(point.dot(right)) / halfWidth,
+        Math.abs(point.dot(up)) / halfHeight,
+        camera.near,
+      ));
+    }
+    setModeCamera(butterflyTarget.clone().addScaledVector(back, distance), butterflyTarget);
+    butterflyPresetPosition = camera.position.clone();
+  }
   function resetCamera() {
+    if (activeGeometry === 'butterfly') {
+      fitButterflyCamera();
+      return;
+    }
     camera.position.set(size * 1.8, -size * 2.8, size * 3.4);
     controls.target.set(0, size * 0.35, size * 0.25);
     controls.update();
@@ -157,7 +206,6 @@ async function start() {
   const ridgeMaterial = new THREE.LineBasicMaterial({ color: '#43546b' });
   const confirmedMaterial = new THREE.PointsMaterial({ color: '#b92424', size: size * 0.055, depthTest: false });
   const candidateMaterial = new THREE.PointsMaterial({ color: '#b87800', size: size * 0.04, depthTest: false });
-  let activeGeometry = 'triangle';
   const modeSettings = { triangle: null, butterfly: { model: 'rigid', overlay: false } };
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
   function renderMesh(mesh,positions) {
@@ -282,6 +330,12 @@ async function start() {
     modeSettings[activeGeometry] = { model: modelMode.value, overlay: overlayControl.checked };
     activeGeometry = geometryMode.value;
     const butterfly = activeGeometry === 'butterfly';
+    if (butterfly) {
+      triangleView = { position: camera.position.clone(), target: controls.target.clone() };
+      resetCamera();
+    } else {
+      setModeCamera(triangleView.position, triangleView.target);
+    }
     modelMode.value = modeSettings[activeGeometry].model;
     flexibleOption.text = butterfly ? 'Flexible static equilibrium' : triangleFlexibleLabel;
     overlayControl.checked = modeSettings[activeGeometry].overlay;
@@ -383,8 +437,15 @@ async function start() {
   update(90);
   function resize() {
     const { width, height } = viewport.getBoundingClientRect();
+    if (!width || !height) return;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    const poseTolerance = size * 1e-8;
+    if (activeGeometry === 'butterfly' && butterflyPresetPosition &&
+        camera.position.distanceTo(butterflyPresetPosition) < poseTolerance &&
+        controls.target.distanceTo(butterflyTarget) < poseTolerance) {
+      fitButterflyCamera();
+    }
     renderer.setSize(width, height);
     labels.setSize(width, height);
   }
