@@ -1,0 +1,20 @@
+% Sources: results/angle-convergence.json and results/admissibility-grid.json.
+% Cases: angle-120_n-12_mass-0.16_D-0.000002 and angle-120_n-16_mass-0.16_D-0.000002.
+\begin{table}[t]
+  \caption{Fine-mesh comparison for the triangular V-fold at $120^\circ$,
+    with areal mass $0.16\,\mathrm{kg/m^2}$ and bending stiffness
+    $2\times10^{-6}\,\mathrm{N\,m}$. Both solves met the force-residual
+    criterion of $0.005\,\mathrm{N/m^2}$ and had independently corroborated
+    transverse page crossings. The maximum difference across five matched
+    free landmarks was approximately $0.014912\,\mathrm{mm}$.}
+  \label{tab:fine-mesh-120}
+  \centering
+  \begin{tabular}{@{}crl@{}}
+    \hline
+    Mesh $n$ & Residual ($\mathrm{N/m^2}$) & Page crossing \\
+    \hline
+    12 & 0.0047341322 & Confirmed \\
+    16 & 0.0049504394 & Confirmed \\
+    \hline
+  \end{tabular}
+\end{table}
