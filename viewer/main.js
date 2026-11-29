@@ -137,6 +137,7 @@ async function start() {
   const overlayControl = document.querySelector('#reference-overlay');
   const butterflyAngle = document.querySelector('#butterfly-angle');
   const butterflyLevel = document.querySelector('#butterfly-level');
+  const triangleBaselineControl = document.querySelector('#triangle-baseline-overlay');
   const butterflyGravity = document.querySelector('#butterfly-gravity');
   const butterflyContact = document.querySelector('#butterfly-contact');
   const triangleUI = ['#triangle-angle', '#triangle-details'].map(id => document.querySelector(id));
@@ -145,7 +146,12 @@ async function start() {
   triangleObjects.add(...pages, ...panels, ...hinges, ...freeEdges, ...overlay, ...curves, ...landmarks.map(item => item.marker));
   const butterflyObjects = new THREE.Group();
   const butterflyReference = new THREE.Group();
-  scene.add(triangleObjects, butterflyObjects, butterflyReference);
+  const triangleBaseline = new THREE.Group();
+  triangleBaseline.visible = triangleBaselineControl.checked;
+  scene.add(triangleObjects, butterflyObjects, butterflyReference, triangleBaseline);
+  const baselineMaterial = new THREE.LineDashedMaterial({
+    color: '#623b79', dashSize: size * 0.055, gapSize: size * 0.035, depthTest: false, depthWrite: false,
+  });
   const boundaryMaterial = new THREE.LineBasicMaterial({ color: '#52616b' });
   const attachmentMaterial = new THREE.LineBasicMaterial({ color: '#25675f' });
   const ridgeMaterial = new THREE.LineBasicMaterial({ color: '#43546b' });
@@ -168,7 +174,7 @@ async function start() {
     }
   }
   function clearButterfly() {
-    for (const group of [butterflyObjects, butterflyReference]) {
+    for (const group of [butterflyObjects, butterflyReference, triangleBaseline]) {
       for (const object of [...group.children]) {
         group.remove(object);
         object.geometry.dispose();
@@ -215,6 +221,22 @@ async function start() {
     }
   }
 
+  function renderTriangleBaseline(angle) {
+    const { spine_origin, left_wing_tip, right_wing_tip, ridge_tip } = solve(config, angle).landmarks_m;
+    // Two panel outlines with the shared ridge drawn only once.
+    for (const points of [
+      [spine_origin, left_wing_tip, ridge_tip, right_wing_tip, spine_origin],
+      [spine_origin, ridge_tip],
+    ]) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
+      const outline = new THREE.Line(geometry, baselineMaterial);
+      outline.computeLineDistances();
+      outline.renderOrder = 5;
+      triangleBaseline.add(outline);
+    }
+  }
+
   async function updateButterfly() {
     const token = ++generation;
     clearButterfly();
@@ -229,6 +251,7 @@ async function start() {
         gravity: butterflyGravity.checked, flexible: modelMode.value === 'flexible',
       });
       renderButterfly(state);
+      renderTriangleBaseline(state.selection.angle);
       const { solver } = state;
       solverStatus.classList.toggle('unconverged', solver.status === 'failed');
       solverStatus.textContent = solver.status === 'failed'
@@ -338,6 +361,9 @@ async function start() {
       if (activeGeometry === 'butterfly') updateButterfly();
     });
   }
+  triangleBaselineControl.addEventListener('change', () => {
+    triangleBaseline.visible = triangleBaselineControl.checked;
+  });
   overlayControl.addEventListener('change', event => {
     if (activeGeometry === 'butterfly') butterflyReference.visible = event.target.checked;
     else overlay.forEach(mesh => mesh.visible = event.target.checked);
