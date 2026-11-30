@@ -101,8 +101,85 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
   ];
   if(geometryType==='butterfly')definitions.push({name:'left_outer_tip',panel:0,u:butterflyUpperTip[0],v:butterflyUpperTip[1]},{name:'right_outer_tip',panel:1,u:butterflyUpperTip[0],v:butterflyUpperTip[1]});
   const markers=definitions.map(marker=>locateMarker(marker,uv,triangles));
-  return {resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:[...ridge.values()],maps,markers,uv,attachment_edges,free_boundaries,
+  const ridgeIds=[...ridge.values()];
+  let creaseReference={};
+  if(geometryType==='triangle') {
+    const creases=ridgeIds.slice(1).map((j,k)=>{
+      const i=ridgeIds[k], adjacent=edges.get([Math.min(i,j),Math.max(i,j)].join(','));
+      const left=adjacent.find(face=>face.panel===0), right=adjacent.find(face=>face.panel===1);
+      return {ids:[i,j,left.opp,right.opp], length_m:norm(sub(vertices[j],vertices[i]))};
+    });
+    const rest=solve(config,90).landmarks_m;
+    const restDihedral=dihedral(rest.spine_origin,rest.ridge_tip,rest.left_wing_tip,rest.right_wing_tip)?.angle;
+    creaseReference={creases,restDihedral};
+  }
+  return {...creaseReference,resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:ridgeIds,maps,markers,uv,attachment_edges,free_boundaries,
     outline_uv:geometryType==='butterfly'?butterflyOutline.map(p=>p.map(v=>v/100)):[[0,0],[1,0],[0,1]]};
+}
+
+// Left face traverses the ridge C to O, right face traverses it O to C.
+function dihedral(a,b,c,d) {
+  const e=sub(b,a), u=sub(c,a), v=sub(d,a);
+  const l=cross(u,e), r=cross(e,v);
+  const le=norm(e), ll=norm(l), lr=norm(r);
+  // Reject hinges whose direction or face normal has collapsed at the
+  // local edge scale. This is a relative floating-point guard, in SI units.
+  const scale=Math.max(le,norm(u),norm(v));
+  const tolerance=32*Number.EPSILON;
+  if(!Number.isFinite(scale) || !Number.isFinite(ll) || !Number.isFinite(lr) ||
+      !(le>tolerance*scale && ll>tolerance*le*norm(u) && lr>tolerance*le*norm(v))) return null;
+  const edge=e.map(x=>x/le), left=l.map(x=>x/ll), right=r.map(x=>x/lr);
+  const axis=cross(left,right), sin=dot(edge,axis), cos=dot(left,right);
+  const angle=Math.atan2(sin,cos);
+  return {angle,e,u,v,le,ll,lr,edge,left,right,axis,sin,cos};
+}
+
+function creaseStiffness(material) {
+  const k=material.crease_stiffness_N_rad2===undefined?0:material.crease_stiffness_N_rad2;
+  if(!Number.isFinite(k) || k<0) throw Error('Invalid crease_stiffness_N_rad2');
+  return k;
+}
+
+export function evaluateCrease(mesh,x,k) {
+  if(!Number.isFinite(k) || k<0) throw Error('Invalid crease_stiffness_N_rad2');
+  const gradient=Array(x.length).fill(0), hinges=[];
+  let energy=0;
+  if(k===0) return {energy,gradient,hinges};
+  if(!mesh.creases?.length || !Number.isFinite(mesh.restDihedral)) throw Error('Invalid crease reference');
+  for(const {ids,length_m:length} of mesh.creases) {
+    const h=dihedral(...ids.map(id=>point(x,id)));
+    if(!h) return {energy:Infinity,gradient:null,hinges:[]};
+    const difference=h.angle-mesh.restDihedral;
+    const delta=Math.atan2(Math.sin(difference),Math.cos(difference));
+    // Squared wrapped displacement has no unique derivative at ±π.
+    if(Math.PI-Math.abs(delta)<=32*Number.EPSILON) return {energy:Infinity,gradient:null,hinges:[]};
+    const stiffness=k*length, derivative=stiffness*delta;
+    energy+=derivative*delta/2;
+    hinges.push({angle_rad:h.angle, displacement_rad:delta, torque_N_m:-derivative});
+
+    // Reverse differentiate atan2, the three normalizations, then the
+    // two cross products. E, U and V below are adjoints of e, u and v.
+    const {e,u,v,le,ll,lr,edge,left,right,axis,sin,cos}=h;
+    const weight=derivative/(sin*sin+cos*cos);
+    const normalizedAdjoint=(unit,length,adjoint)=>{
+      const parallel=dot(unit,adjoint);
+      return adjoint.map((value,j)=>(value-parallel*unit[j])*weight/length);
+    };
+    const edgeAdjoint=normalizedAdjoint(edge,le,axis.map(value=>cos*value));
+    const leftAdjoint=normalizedAdjoint(left,ll,cross(right,edge).map((value,j)=>cos*value-sin*right[j]));
+    const rightAdjoint=normalizedAdjoint(right,lr,cross(edge,left).map((value,j)=>cos*value-sin*left[j]));
+    const fromLeft=cross(leftAdjoint,u), fromRight=cross(v,rightAdjoint);
+    const E=edgeAdjoint.map((value,j)=>value+fromLeft[j]+fromRight[j]);
+    const U=cross(e,leftAdjoint), V=cross(rightAdjoint,e);
+    for(let j=0;j<3;j++) {
+      gradient[3*ids[0]+j]-=E[j]+U[j]+V[j];
+      gradient[3*ids[1]+j]+=E[j];
+      gradient[3*ids[2]+j]+=U[j];
+      gradient[3*ids[3]+j]+=V[j];
+    }
+  }
+  if(!Number.isFinite(energy) || !gradient.every(Number.isFinite)) return {energy:Infinity,gradient:null,hinges:[]};
+  return {energy,gradient,hinges};
 }
 
 export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
@@ -133,6 +210,14 @@ export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
     const mass=area*material.mass_per_area_kg_m2;
     for(let k=0;k<3;k++) {energy-=mass*gravity[k]*x[i*3+k];gradient[i*3+k]-=mass*gravity[k];}
   });
+  const k=mesh.geometry_type==='butterfly'?0:creaseStiffness(material);
+  if(k!==0) {
+    const crease=evaluateCrease(mesh,x,k);
+    if(!Number.isFinite(crease.energy)) return {energy:Infinity,gradient:null};
+    energy+=crease.energy;
+    for(let j=0;j<gradient.length;j++) gradient[j]+=crease.gradient[j];
+    if(!Number.isFinite(energy) || !gradient.every(Number.isFinite)) return {energy:Infinity,gradient:null};
+  }
   return {energy,gradient};
 }
 
@@ -149,6 +234,7 @@ function validateSettings(material,settings,gravity) {
 export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, gravity=[0,0,-9.81]) {
   validateSettings(material,settings,gravity);
   const pinned=new Set(mesh.pins), history=[]; let x=[...mesh.reference], current=evaluate(mesh,x,material,gravity);
+  if(current.gradient===null) throw Error('Invalid initial crease configuration');
   const project=g=>g.map((v,k)=>pinned.has(Math.floor(k/3))?0:v);
   const residual=g=>Math.max(...mesh.areas.map((area,i)=>pinned.has(i)?0:Math.hypot(...g.slice(i*3,i*3+3))/area));
   let grad=project(current.gradient),iteration=0, reason='iteration_limit';
