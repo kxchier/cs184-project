@@ -134,6 +134,12 @@ function dihedral(a,b,c,d) {
   return {angle,e,u,v,le,ll,lr,edge,left,right,axis,sin,cos};
 }
 
+// Measure the tip-adjacent O–C hinge with the same orientation as the spring.
+export function measureTipDihedral(mesh, positions) {
+  const tip=mesh.creases?.at(-1);
+  return tip ? dihedral(...tip.ids.map(id=>point(positions,id)))?.angle ?? null : null;
+}
+
 function creaseStiffness(material) {
   const k=material.crease_stiffness_N_rad2===undefined?0:material.crease_stiffness_N_rad2;
   if(!Number.isFinite(k) || k<0) throw Error('Invalid crease_stiffness_N_rad2');

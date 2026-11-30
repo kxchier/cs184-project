@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { solve, validate } from './model.js';
-import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeReport, reportCSV } from './flexible.js';
+import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeReport, reportCSV, measureTipDihedral } from './flexible.js';
+
+import { foldKeyAngle, signedAngleDifference, dihedralArc } from './fold-controls.js';
 
 const viewport = document.querySelector('#viewport');
 const status = document.querySelector('#status');
@@ -169,6 +171,36 @@ async function start() {
   const creasePresets=[0,0.00003,0.0001,0.0003,0.001];
   let creasePreset=0;
   const creaseActive=()=>geometrySelector.value==='triangle'&&modelMode.value==='flexible';
+  const comparison=document.querySelector('#crease-comparison');
+  const comparisonStatus=document.querySelector('#crease-comparison-status');
+  const comparisonValues=['off','on','difference'].map(name=>document.querySelector('#crease-'+name));
+  const comparisonArcs=['off','on'].map(name=>document.querySelector('#crease-'+name+'-arc'));
+  let baseline, foldTimer;
+  function showComparison(message, off=null, on=null, disabled=false) {
+    const degrees=rad=>rad*180/Math.PI;
+    const format=rad=>rad===null?'—':degrees(rad).toFixed(2)+'°';
+    const delta=off===null||on===null?null:signedAngleDifference(on,off);
+    comparisonValues[0].textContent=format(off);
+    comparisonValues[1].textContent=disabled?'Disabled':format(on);
+    comparisonValues[2].textContent=delta===null?'—':(degrees(delta)>=0?'+':'')+format(delta);
+    comparisonArcs.forEach((arc,i)=>arc.setAttribute('d',dihedralArc(i===0?off:disabled?null:on,45+90*i)));
+    comparisonStatus.textContent=message;
+  }
+  function setBookAngle(angle) {
+    slider.value=angle;exact.value=angle;document.querySelector('#angle-value').textContent=`${angle}°`;
+  }
+  async function solveFlexible(mesh,material,settings,gravity,token,showProgress) {
+    const iterator=relax(mesh,material,settings,gravity);
+    let computationMs=0;
+    while(token===generation) {
+      const start=performance.now(),step=iterator.next();
+      computationMs+=performance.now()-start;
+      if(step.done)return {result:step.value,computationMs};
+      if(showProgress)solverStatus.textContent=`Solving · ${step.value.iteration} iterations · residual ${step.value.residual_N_m2.toExponential(2)} N/m²`;
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    return null;
+  }
   const solverStatus=document.querySelector('#solver-status');
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
   function renderMesh(mesh,positions) {
@@ -189,9 +221,12 @@ async function start() {
     }
   }
   async function update(angle) {
+    clearTimeout(foldTimer);
     const token=++generation;
     currentReport=null;exports.forEach(button=>button.disabled=true);
-    creaseControls.hidden=!creaseActive();
+    const compare=creaseActive();
+    comparison.hidden=creaseControls.hidden=!compare;
+    if(compare)showComparison('Solving…');
     try {
       const resolution=Number(document.querySelector('#resolution').value);
       const geometryType=geometrySelector.value;
@@ -204,7 +239,8 @@ async function start() {
       const mesh=buildMesh(activeConfig,angle,resolution,geometryType);
       const material={...defaultMaterial,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
         bending_stiffness_N_m:Number(document.querySelector('#bending').value),stretching_modulus_N_m:Number(document.querySelector('#stretching').value)};
-      if(creaseActive()&&creasePreset!==0) material.crease_stiffness_N_rad2=creasePresets[creasePreset];
+      const stiffness=compare?creasePresets[creasePreset]:0;
+      const activeMaterial=stiffness?{...material,crease_stiffness_N_rad2:stiffness}:material;
       const gravity=document.querySelector('#gravity').checked?[0,0,-9.81]:[0,0,0];
       for(const id of ['mass','bending','stretching']) {
         const input=document.querySelector('#'+id);
@@ -222,26 +258,23 @@ async function start() {
         setSurface(overlay[i],Array.from({length:mesh.reference.length/3},(_,j)=>mesh.reference.slice(j*3,j*3+3)),mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids));
         overlay[i].visible=document.querySelector('#reference-overlay').checked;
       }
-      slider.value=angle;exact.value=angle;document.querySelector('#angle-value').textContent=`${angle}°`;
+      setBookAngle(angle);
       renderMesh(mesh,mesh.reference);
       let result={positions:mesh.reference,iterations:0,residual_N_m2:0,converged:true,reason:'prescribed_geometry'};
       const flexible=modelMode.value==='flexible';let computationMs=0;
+      // Config and resolution determine the reference mesh and its pins.
+      const baselineKey=compare?JSON.stringify([activeConfig,angle,resolution,material,solverSettings,gravity]):null;
       if(flexible) {
         solverStatus.textContent='Solving at a fixed angle…';
-        const iterator=relax(mesh,material,solverSettings,gravity);
-        let step;
-        do {
-          const start=performance.now();step=iterator.next();computationMs+=performance.now()-start;
-          if(!step.done) {
-            solverStatus.textContent=`Solving · ${step.value.iteration} iterations · residual ${step.value.residual_N_m2.toExponential(2)} N/m²`;
-            await new Promise(resolve=>setTimeout(resolve,0));
-            if(token!==generation)return;
-          }
-        }while(!step.done);
-        result=step.value;renderMesh(mesh,result.positions);
+        const solved=compare&&!stiffness&&baseline?.key===baselineKey
+          ?baseline:await solveFlexible(mesh,activeMaterial,solverSettings,gravity,token,true);
+        if(!solved||token!==generation)return;
+        ({result,computationMs}=solved);
+        if(compare&&!stiffness) baseline={key:baselineKey,...solved};
+        renderMesh(mesh,result.positions);
       }
       if(token!==generation)return;
-      currentReport=makeReport(activeConfig,angle,mesh,material,solverSettings,result,computationMs,gravity);
+      currentReport=makeReport(activeConfig,angle,mesh,activeMaterial,solverSettings,result,computationMs,gravity);
       if(!flexible) {
         currentReport.model=mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
         currentReport.convergence={converged:null,reason:'not_applicable_prescribed_geometry',iterations:0,residual_N_m2:null};
@@ -252,7 +285,30 @@ async function start() {
       if(butterflyClosed&&flexible)solverStatus.textContent='Closed-book display · butterfly concealed. '+solverStatus.textContent;
       solverStatus.classList.toggle('unconverged',flexible&&!result.converged);
       exports.forEach(button=>button.disabled=false);
-    }catch(error) {if(token===generation) {solverStatus.textContent=error.message;solverStatus.classList.add('unconverged');}}
+      if(compare) {
+        const on=result.converged?measureTipDihedral(mesh,result.positions):null;
+        if(on===null) {
+          showComparison('Unavailable · '+(result.converged?'tip dihedral is undefined':result.reason));
+        } else if(!stiffness) {
+          showComparison('Crease resistance disabled',on,on,true);
+        } else {
+          showComparison('Solving crease OFF…');
+          const offSolve=baseline?.key===baselineKey
+            ?baseline:await solveFlexible(mesh,material,solverSettings,gravity,token,false);
+          if(!offSolve||token!==generation)return;
+          baseline={key:baselineKey,...offSolve};
+          const off=offSolve.result.converged?measureTipDihedral(mesh,offSolve.result.positions):null;
+          if(off===null)showComparison('Unavailable · crease OFF '+(offSolve.result.converged?'dihedral is undefined':offSolve.result.reason));
+          else showComparison('',off,on);
+        }
+      }
+    }catch(error) {
+      if(token!==generation)return;
+      if(compare)showComparison('Unavailable · '+error.message);
+      if(!currentReport) {
+        solverStatus.textContent=error.message;solverStatus.classList.add('unconverged');
+      }
+    }
   }
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
   document.querySelector('#geometry-type').addEventListener('change',()=>{
@@ -276,9 +332,23 @@ async function start() {
     if (exact.value !== '' && exact.validity.valid) update(Number(exact.value));
   });
   window.addEventListener('keydown',event=>{
-    if(!creaseActive()||event.defaultPrevented||event.repeat||event.isComposing||
-        event.altKey||event.ctrlKey||event.metaKey||event.shiftKey) return;
-    if(event.composedPath().some(node=>node.isContentEditable||node.matches?.('input, textarea, select'))) return;
+    if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey) return;
+    if(event.composedPath().some(node=>node.isContentEditable||node.matches?.('input, textarea, select, button, a, summary'))) return;
+    const angle=Number(slider.value);
+    const folded=foldKeyAngle(angle,event.key,event.shiftKey);
+    if(folded!==null) {
+      event.preventDefault();
+      if(folded===angle)return;
+      ++generation;
+      currentReport=null;exports.forEach(button=>button.disabled=true);
+      setBookAngle(folded);
+      solverStatus.textContent='Updating opening angle…';
+      if(creaseActive())showComparison('Solving…');
+      clearTimeout(foldTimer);
+      foldTimer=setTimeout(()=>update(folded),70);
+      return;
+    }
+    if(!creaseActive()||event.repeat||event.shiftKey) return;
     const {key}=event;
     if(key!=='['&&key!==']'&&key!=='0') return;
     const next=key==='0'?0:Math.max(0,Math.min(creasePresets.length-1,creasePreset+(key===']'?1:-1)));
