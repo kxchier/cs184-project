@@ -400,8 +400,10 @@ async function start() {
       gravity: butterflyGravity.checked, flexible: modelMode.value === 'flexible',
     };
     materialControls.hidden = !selection.flexible;
-    const pageContact = selection.flexible && contactModel.value === 'page';
-    contactNote.hidden = !pageContact;
+    const contactRequested = selection.flexible && contactModel.value === 'page';
+    const pageContact = contactRequested && selection.angle >= 90;
+    const fallbackLabel = contactRequested && !pageContact ? 'Unconstrained flexible fallback · ' : '';
+    contactNote.hidden = !contactRequested;
     if (pageContact) selection.contact = 'page';
     customMaterial.hidden = materialType.value !== 'custom';
     if (selection.flexible) {
@@ -422,14 +424,9 @@ async function start() {
       }
     }
     solverStatus.classList.remove('unconverged');
-    if (pageContact && selection.angle < 90) {
-      clearButterfly();
-      solverStatus.textContent = 'Page contact unavailable below 90°.';
-      butterflyContact.textContent = 'No contact solve or fallback displayed.';
-      return;
-    }
-    solverStatus.textContent = selection.flexible ? 'Flexible solve pending · rigid preview' : 'Updating rigid geometry…';
-    butterflyContact.textContent = 'Checking current angle…';
+    const pendingStatus = fallbackLabel + 'Flexible solve pending · rigid preview';
+    solverStatus.textContent = selection.flexible ? pendingStatus : 'Updating rigid geometry…';
+    butterflyContact.textContent = fallbackLabel + 'Checking current angle…';
     function show(state, pending = false) {
       renderButterfly(state);
       renderTriangleBaseline(state.selection.angle);
@@ -487,6 +484,10 @@ async function start() {
             `Below-page geometry detected: up to ${(1000 * below).toFixed(3)} mm below the page. ${secondary}${uncertainty}`;
         }
       }
+      if (fallbackLabel) {
+        solverStatus.textContent = fallbackLabel + solverStatus.textContent;
+        butterflyContact.textContent = fallbackLabel + butterflyContact.textContent;
+      }
     }
     let previewShown = false;
     function failed(message) {
@@ -502,9 +503,9 @@ async function start() {
       } else {
         clearButterfly();
       }
-      solverStatus.textContent = `Butterfly update failed — ${message}`;
+      solverStatus.textContent = fallbackLabel + `Butterfly update failed — ${message}`;
       solverStatus.classList.add('unconverged');
-      butterflyContact.textContent = 'Geometric check unavailable';
+      butterflyContact.textContent = fallbackLabel + 'Geometric check unavailable';
     }
     butterflyFrame = requestAnimationFrame(() => {
       if (token !== generation) return;
