@@ -229,6 +229,8 @@ async function start() {
   async function update(angle) {
     clearTimeout(foldTimer);
     const token=++generation;
+    solverStatus.classList.remove('solving');
+    comparisonStatus.classList.remove('solving');
     currentReport=null;exports.forEach(button=>button.disabled=true);
     const compare=creaseActive();
     comparison.hidden=creaseControls.hidden=!compare;
@@ -281,11 +283,14 @@ async function start() {
       const baselineKey=compare?JSON.stringify([activeConfig,angle,resolution,material,solverSettings,gravity]):null;
       if(flexible) {
         solverStatus.textContent=butterflyOn?'Crease ON: Solving…':'Solving at a fixed angle…';
-        const solved=compare&&!stiffness&&baseline?.key===baselineKey
+        const cachedMain=compare&&!stiffness&&baseline?.key===baselineKey;
+        solverStatus.classList.toggle('solving',!cachedMain);
+        const solved=cachedMain
           ?baseline:await solveFlexible(mesh,activeMaterial,solverSettings,gravity,token,progress=>{
             solverStatus.textContent=`${butterflyOn?'Crease ON: ':''}Solving · ${formatProgress(progress)}`;
           });
         if(!solved||token!==generation)return;
+        solverStatus.classList.remove('solving');
         ({result,computationMs}=solved);
         if(compare&&!stiffness) baseline={key:baselineKey,...solved};
         renderMesh(mesh,result.positions);
@@ -312,18 +317,22 @@ async function start() {
         } else if(!stiffness) {
           showComparison('Crease resistance disabled',on,on,true);
         } else {
-          const pending=butterflyOn?'Crease ON: Converged · Crease OFF: Solving':'Solving crease OFF…';
+          const pending=butterflyOn?'Crease OFF: Solving':'Solving crease OFF…';
+          const onSummary=butterflyOn?' · Crease ON: Converged':'';
+          const cachedOff=baseline?.key===baselineKey;
           if(butterflyOn)convergedOn=on;
-          showComparison(pending,null,convergedOn);
+          showComparison(pending+onSummary,null,convergedOn);
+          comparisonStatus.classList.toggle('solving',!cachedOff);
           let lastProgress=-Infinity;
-          const offSolve=baseline?.key===baselineKey
+          const offSolve=cachedOff
             ?baseline:await solveFlexible(mesh,material,solverSettings,gravity,token,butterflyOn?progress=>{
               const now=performance.now();
               if(now-lastProgress<150)return;
               lastProgress=now;
-              comparisonStatus.textContent=`${pending} · ${formatProgress(progress)}`;
+              comparisonStatus.textContent=`${pending} · ${formatProgress(progress)}${onSummary}`;
             }:undefined);
           if(!offSolve||token!==generation)return;
+          comparisonStatus.classList.remove('solving');
           baseline={key:baselineKey,...offSolve};
           const off=offSolve.result.converged?measureTipDihedral(mesh,offSolve.result.positions):null;
           if(off===null) {
@@ -339,6 +348,8 @@ async function start() {
       }
     }catch(error) {
       if(token!==generation)return;
+      solverStatus.classList.remove('solving');
+      comparisonStatus.classList.remove('solving');
       if(compare) {
         let message='Unavailable · '+error.message;
         if(butterflyOn) {
@@ -384,6 +395,8 @@ async function start() {
       ++generation;
       currentReport=null;exports.forEach(button=>button.disabled=true);
       setBookAngle(folded);
+      solverStatus.classList.remove('solving');
+      comparisonStatus.classList.remove('solving');
       solverStatus.textContent='Updating opening angle…';
       if(creaseActive())showComparison('Solving…');
       clearTimeout(foldTimer);

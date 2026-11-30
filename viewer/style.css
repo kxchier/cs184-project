@@ -72,3 +72,31 @@ details label:not(.check) { margin-top: 14px; }
   #viewport { grid-column: 1; grid-row: 2; margin-bottom: 16px; height: calc(100% - 16px); }
   aside { grid-column: 2; grid-row: 1 / -1; padding-top: 20px; }
 }
+
+#solver-status::before, #crease-comparison-status::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: .8em;
+  height: .8em;
+  margin-inline-end: .45em;
+  border: 2px solid #b9cccf;
+  border-top-color: currentColor;
+  border-radius: 50%;
+  visibility: hidden;
+}
+
+#crease-comparison-status:empty::before { display: none; }
+
+#solver-status.solving::before, #crease-comparison-status.solving::before {
+  visibility: visible;
+  animation: solver-spin .8s linear infinite;
+}
+
+@keyframes solver-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #solver-status.solving::before, #crease-comparison-status.solving::before { animation: none; }
+}
