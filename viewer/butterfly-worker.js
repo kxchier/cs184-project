@@ -1,8 +1,9 @@
-import { butterflyState } from './butterfly-state.js';
+import { butterflyState, butterflyPageContactState } from './butterfly-state.js';
 
 self.addEventListener('message', ({ data: { config, selection } }) => {
   try {
-    self.postMessage({ state: butterflyState(config, selection) });
+    const solve = selection.contact === 'page' ? butterflyPageContactState : butterflyState;
+    self.postMessage({ state: solve(config, selection) });
   } catch (error) {
     self.postMessage({ error: error.message });
   }

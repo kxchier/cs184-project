@@ -45,6 +45,12 @@
         <select id="butterfly-level"><option value="0">Coarse</option><option value="1">Refined</option></select>
         <label class="check"><input id="butterfly-gravity" type="checkbox" checked> Gravity (−z, 9.81 m/s²)</label>
         <div id="butterfly-material-controls" hidden>
+          <label for="butterfly-contact-model">Contact handling</label>
+          <select id="butterfly-contact-model">
+            <option value="baseline">Unconstrained baseline</option>
+            <option value="page">Page contact (experimental)</option>
+          </select>
+          <p id="butterfly-contact-note" class="muted" hidden>Experimental range: 90°–180°. Finite penalty may leave page crossings. No wing self-contact response.</p>
           <label for="butterfly-material">Material Type</label>
           <select id="butterfly-material">
             <option value="baseline">Illustrative baseline</option>

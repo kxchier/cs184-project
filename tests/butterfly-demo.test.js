@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { butterflyState, tolerances, butterflyMaterialPresets, validateButterflyMaterial } from '../viewer/butterfly-state.js';
+import { butterflyState, butterflyPageContactState, tolerances, butterflyMaterialPresets, validateButterflyMaterial } from '../viewer/butterfly-state.js';
+import { inspectPages, solveContact } from '../experiments/butterfly-page-contact/contact.mjs';
 import { buildButterflyMesh } from '../viewer/butterfly-mesh.js';
 import { defaultMaterial, defaultSolver, equilibrium, sampleMarkers } from '../viewer/flexible.js';
 import { bookPages, classifyGeometry } from '../geometry/geometry-validity.js';
@@ -275,4 +276,25 @@ test('a real repeatable contact survives unrelated contradictory metadata', () =
   assert.equal(next.contactStatus, 'Geometric check unavailable');
   assert.deepEqual(next.contactRecords, []);
   assert.equal(next.geometry.reason, 'fixture diagnostic exception');
+});
+
+test('experimental page contact matches C1 at the same angle, mesh and Custom material', () => {
+  const selection = { angle: 180, level: 1, gravity: true, flexible: true, contact: 'page',
+    material: { ...defaultMaterial, mass_per_area_kg_m2: 0.04, bending_stiffness_N_m: 8e-5 } };
+  const state = butterflyPageContactState(config, selection);
+  const direct = solveContact(state.mesh, state.pages, state.material, state.gravity_m_s2);
+  assert.equal(state.solver.status, 'converged');
+  assert.deepEqual(state.positions, direct.positions);
+  assert.notDeepEqual(state.positions, state.mesh.reference);
+  assert.equal(state.solver.residual_N_m2, direct.residual);
+  assert.equal(state.solver.energy_J, direct.energy);
+  assert.equal(state.pageDepth_m, inspectPages(state.mesh, direct.positions, state.pages).depth_m);
+  assert.equal(state.geometry.attachment_drift_m, 0);
+});
+
+test('experimental page contact rejects unsupported angles and rigid mode', () => {
+  for (const angle of [0, 89.9, 180.1, NaN]) {
+    assert.throws(() => butterflyPageContactState(config, { ...initial, angle }), RangeError);
+  }
+  assert.throws(() => butterflyPageContactState(config, { ...initial, angle: 90, flexible: false }), RangeError);
 });

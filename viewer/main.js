@@ -227,6 +227,8 @@ async function start() {
   const butterflyContact = document.querySelector('#butterfly-contact');
   const showcaseInfo = document.querySelector('#showcase-info');
   const materialControls = document.querySelector('#butterfly-material-controls');
+  const contactModel = document.querySelector('#butterfly-contact-model');
+  const contactNote = document.querySelector('#butterfly-contact-note');
   const materialType = document.querySelector('#butterfly-material');
   const customMaterial = document.querySelector('#butterfly-custom-material');
   const materialValues = document.querySelector('#butterfly-material-values');
@@ -398,6 +400,9 @@ async function start() {
       gravity: butterflyGravity.checked, flexible: modelMode.value === 'flexible',
     };
     materialControls.hidden = !selection.flexible;
+    const pageContact = selection.flexible && contactModel.value === 'page';
+    contactNote.hidden = !pageContact;
+    if (pageContact) selection.contact = 'page';
     customMaterial.hidden = materialType.value !== 'custom';
     if (selection.flexible) {
       try {
@@ -417,6 +422,12 @@ async function start() {
       }
     }
     solverStatus.classList.remove('unconverged');
+    if (pageContact && selection.angle < 90) {
+      clearButterfly();
+      solverStatus.textContent = 'Page contact unavailable below 90°.';
+      butterflyContact.textContent = 'No contact solve or fallback displayed.';
+      return;
+    }
     solverStatus.textContent = selection.flexible ? 'Flexible solve pending · rigid preview' : 'Updating rigid geometry…';
     butterflyContact.textContent = 'Checking current angle…';
     function show(state, pending = false) {
@@ -433,7 +444,24 @@ async function start() {
       butterflyContact.textContent = pending ? 'Preview only · awaiting equilibrium diagnostics' :
         (solver.status === 'failed' ? 'Rigid reference: ' : '') + state.contactStatus +
         (state.complete && state.confirmed && state.uncertain ? ' · Unresolved contact candidate' : '');
-      if (!pending && solver.status === 'converged') {
+      if (pageContact && !pending) {
+        if (Number.isFinite(solver.residual_N_m2)) {
+          solverStatus.textContent = (solver.status === 'converged' ? 'Converged page-contact equilibrium'
+            : `UNCONVERGED — showing rigid reference. ${solver.reason ?? 'Solve failed.'}`) +
+            ` · ${solver.iterations} iterations · combined residual ${solver.residual_N_m2.toExponential(2)} N/m²`;
+        }
+        const crossings = state.contactRecords.filter(hit => hit.multiplier === 1 &&
+          hit.confidence === 'confirmed' && hit.label.startsWith('Transverse page crossing')).length;
+        const uncertainty = !state.complete ? 'Geometric check unavailable'
+          : state.uncertain ? 'Unresolved contact candidate or tolerance disagreement'
+          : 'No unresolved boundary candidates detected';
+        const otherViolation = state.confirmed && !crossings ? ' Other geometric violation detected.' : '';
+        butterflyContact.textContent = (solver.status === 'failed' ? 'Rigid reference: ' : '') +
+          `Maximum finite-page penetration: ${(1000 * state.pageDepth_m).toFixed(6)} mm. ` +
+          `Confirmed transverse page-face pairs: ${crossings}${state.complete ? '' : ' (incomplete check)'}. ` +
+          `${uncertainty}.${otherViolation}`;
+      }
+      if (!pageContact && !pending && solver.status === 'converged') {
         // A point below a page need not produce a surface-intersection witness.
         const { positions, pages: [page] } = state;
         const [edgeX, minY, edgeZ] = page[1];
@@ -460,7 +488,20 @@ async function start() {
         }
       }
     }
+    let previewShown = false;
     function failed(message) {
+      if (token !== generation) return;
+      cancelButterflyUpdate();
+      if (previewShown) {
+        for (const object of butterflyObjects.children) {
+          object.visible = object.material === butterflyPageMaterial;
+        }
+        for (const group of [butterflyReference, triangleBaseline]) {
+          for (const object of group.children) object.visible = false;
+        }
+      } else {
+        clearButterfly();
+      }
       solverStatus.textContent = `Butterfly update failed — ${message}`;
       solverStatus.classList.add('unconverged');
       butterflyContact.textContent = 'Geometric check unavailable';
@@ -472,11 +513,11 @@ async function start() {
           const mesh = buildButterflyMesh(config, selection.angle, selection.level);
           show({ mesh, positions: mesh.reference, pages: bookPages(config, selection.angle),
             selection, contactRecords: [], solver: { status: 'reference' } }, true);
+          previewShown = true;
         } else {
           show(butterflyState(config, selection));
         }
       } catch (error) {
-        clearButterfly();
         failed(error.message);
       }
     });
@@ -487,13 +528,14 @@ async function start() {
         butterflyWorker = new Worker(new URL('./butterfly-worker.js', import.meta.url), { type: 'module' });
         butterflyWorker.onmessage = ({ data }) => {
           if (token !== generation) return;
-          cancelButterflyUpdate();
-          if (data.error) failed(data.error);
-          else show(data.state);
+          if (data.error) {
+            failed(data.error);
+          } else {
+            cancelButterflyUpdate();
+            show(data.state);
+          }
         };
         butterflyWorker.onerror = event => {
-          if (token !== generation) return;
-          cancelButterflyUpdate();
           failed(event.message || 'Flexible solver worker unavailable');
         };
         butterflyWorker.postMessage({ config, selection });
@@ -661,6 +703,9 @@ async function start() {
       if (activeGeometry === 'triangle') update(Number(exact.value));
     });
   }
+  contactModel.addEventListener('change', () => {
+    if (activeGeometry === 'butterfly' && modelMode.value === 'flexible') updateButterfly();
+  });
   materialType.addEventListener('change', () => {
     if (materialType.value === 'custom') {
       for (const { key, input } of materialFields) input.value = lastCustom[key];

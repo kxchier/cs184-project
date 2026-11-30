@@ -1,3 +1,4 @@
+import { inspectPages, solveContact } from '../experiments/butterfly-page-contact/contact.mjs';
 import { buildButterflyMesh } from './butterfly-mesh.js';
 import { defaultMaterial, defaultSolver, equilibrium, sampleMarkers } from './flexible.js';
 import { bookPages, classifyGeometry } from '../geometry/geometry-validity.js';
@@ -183,4 +184,20 @@ export function butterflyState(config, selection, { solve = equilibrium, diagnos
     landmarks_m: sampleMarkers(mesh, positions),
     referenceLandmarks_m: sampleMarkers(mesh, mesh.reference),
   };
+}
+
+// Map the offline C1 optimizer onto the existing solver/diagnostic contract.
+export function butterflyPageContactState(config, selection) {
+  if (!selection.flexible || !Number.isFinite(selection.angle) || selection.angle < 90 || selection.angle > 180) {
+    throw new RangeError('Experimental page contact requires Flexible simulation at 90°–180°.');
+  }
+  const pages = bookPages(config, selection.angle);
+  const state = butterflyState(config, selection, {
+    solve(mesh, material, _settings, gravity) {
+      const { positions, converged, iterations, reason, residual, energy } = solveContact(mesh, pages, material, gravity);
+      return { positions, converged, iterations, reason, residual_N_m2: residual, energy_J: energy };
+    },
+  });
+  const { depth_m } = inspectPages(state.mesh, state.positions, pages, tolerances.distance_m);
+  return { ...state, pageDepth_m: depth_m };
 }
