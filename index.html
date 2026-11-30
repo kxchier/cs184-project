@@ -27,7 +27,25 @@
         Ridge crease stiffness <output id="crease-stiffness">0 N/rad²</output><br>
         <kbd>[</kbd> decrease · <kbd>]</kbd> increase · <kbd>0</kbd> reset
       </p>
+      <section id="crease-comparison" hidden aria-label="Tip-adjacent ridge dihedral">
+        <p>Tip-adjacent O–C ridge dihedral</p>
+        <svg viewBox="0 0 180 74" width="180" height="74" aria-hidden="true">
+          <path id="crease-off-arc" fill="none" stroke="#52616b" stroke-width="2"/>
+          <path id="crease-on-arc" fill="none" stroke="#52616b" stroke-width="2"/>
+          <g text-anchor="middle" font-size="12">
+            <text x="45" y="70">OFF</text>
+            <text x="135" y="70">ON</text>
+          </g>
+        </svg>
+        <div id="crease-comparison-values" role="status">
+          <div>Crease OFF · <span id="crease-off">—</span></div>
+          <div>Crease ON · <span id="crease-on">—</span></div>
+          <div>Difference (ON − OFF) · <span id="crease-difference">—</span></div>
+          <div id="crease-comparison-status"></div>
+        </div>
+      </section>
       <h2>Book opening</h2>
+      <p class="muted"><kbd>←</kbd> / <kbd>→</kbd> fold by 5° · hold Shift for 1°</p>
       <label for="angle">Opening angle <output id="angle-value">90°</output></label>
       <input id="angle" type="range" min="0" max="180" step="any" value="90">
       <div class="endpoints"><span>0° closed</span><span>180° flat</span></div>
