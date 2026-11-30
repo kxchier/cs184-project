@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { solve, validate } from './model.js';
-import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeReport, reportCSV, measureTipDihedral } from './flexible.js';
+import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeReport, reportCSV, measureTipDihedral, supportsButterflyCrease } from './flexible.js';
 
 import { foldKeyAngle, signedAngleDifference, dihedralArc } from './fold-controls.js';
 
@@ -169,8 +169,12 @@ async function start() {
   const creaseControls=document.querySelector('#crease-controls');
   const creaseReadout=document.querySelector('#crease-stiffness');
   const creasePresets=[0,0.00003,0.0001,0.0003,0.001];
-  let creasePreset=0;
-  const creaseActive=()=>geometrySelector.value==='triangle'&&modelMode.value==='flexible';
+  const creasePreset={triangle:0,butterfly:0};
+  const resolutionSelector=document.querySelector('#resolution');
+  const butterflyFlexible=()=>geometrySelector.value==='butterfly'&&modelMode.value==='flexible';
+  const butterflySupported=()=>supportsButterflyCrease(Number(resolutionSelector.value),butterflyConfig.mounting);
+  const creaseActive=()=>modelMode.value==='flexible'&&(geometrySelector.value==='triangle'||butterflySupported());
+  const butterflyCreaseNote=document.querySelector('#butterfly-crease-note');
   const comparison=document.querySelector('#crease-comparison');
   const comparisonStatus=document.querySelector('#crease-comparison-status');
   const comparisonValues=['off','on','difference'].map(name=>document.querySelector('#crease-'+name));
@@ -189,18 +193,20 @@ async function start() {
   function setBookAngle(angle) {
     slider.value=angle;exact.value=angle;document.querySelector('#angle-value').textContent=`${angle}°`;
   }
-  async function solveFlexible(mesh,material,settings,gravity,token,showProgress) {
+  async function solveFlexible(mesh,material,settings,gravity,token,onProgress) {
     const iterator=relax(mesh,material,settings,gravity);
     let computationMs=0;
     while(token===generation) {
       const start=performance.now(),step=iterator.next();
       computationMs+=performance.now()-start;
       if(step.done)return {result:step.value,computationMs};
-      if(showProgress)solverStatus.textContent=`Solving · ${step.value.iteration} iterations · residual ${step.value.residual_N_m2.toExponential(2)} N/m²`;
+      onProgress?.(step.value);
       await new Promise(resolve=>setTimeout(resolve,0));
     }
     return null;
   }
+  const formatProgress=({iteration,residual_N_m2})=>
+    `${iteration} iterations · residual ${residual_N_m2.toExponential(2)} N/m²`;
   const solverStatus=document.querySelector('#solver-status');
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
   function renderMesh(mesh,positions) {
@@ -226,10 +232,20 @@ async function start() {
     currentReport=null;exports.forEach(button=>button.disabled=true);
     const compare=creaseActive();
     comparison.hidden=creaseControls.hidden=!compare;
-    if(compare)showComparison('Solving…');
+    const geometryType=geometrySelector.value;
+    const stiffness=compare?creasePresets[creasePreset[geometryType]]:0;
+    creaseReadout.value=`${stiffness} N/rad²`;
+    butterflyCreaseNote.hidden=!butterflyFlexible();
+    if(butterflyFlexible()) {
+      butterflyCreaseNote.textContent=compare
+        ?'Experimental Butterfly crease response · Fixed resolution n=2 · Uncalibrated numerical model'
+        :'Experimental Butterfly crease comparison unavailable at this resolution. Select n=2 to enable it.';
+    }
+    const butterflyOn=geometryType==='butterfly'&&stiffness>0;
+    let convergedOn=null;
+    if(compare)showComparison(butterflyOn?'Crease OFF: Pending':'Solving…');
     try {
-      const resolution=Number(document.querySelector('#resolution').value);
-      const geometryType=geometrySelector.value;
+      const resolution=Number(resolutionSelector.value);
       const activeConfig=geometryType==='butterfly'?butterflyConfig:config;
       const activeGeometry=activeConfig.geometry;
       document.querySelector('#fold-description').textContent=geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
@@ -239,7 +255,6 @@ async function start() {
       const mesh=buildMesh(activeConfig,angle,resolution,geometryType);
       const material={...defaultMaterial,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
         bending_stiffness_N_m:Number(document.querySelector('#bending').value),stretching_modulus_N_m:Number(document.querySelector('#stretching').value)};
-      const stiffness=compare?creasePresets[creasePreset]:0;
       const activeMaterial=stiffness?{...material,crease_stiffness_N_rad2:stiffness}:material;
       const gravity=document.querySelector('#gravity').checked?[0,0,-9.81]:[0,0,0];
       for(const id of ['mass','bending','stretching']) {
@@ -265,9 +280,11 @@ async function start() {
       // Config and resolution determine the reference mesh and its pins.
       const baselineKey=compare?JSON.stringify([activeConfig,angle,resolution,material,solverSettings,gravity]):null;
       if(flexible) {
-        solverStatus.textContent='Solving at a fixed angle…';
+        solverStatus.textContent=butterflyOn?'Crease ON: Solving…':'Solving at a fixed angle…';
         const solved=compare&&!stiffness&&baseline?.key===baselineKey
-          ?baseline:await solveFlexible(mesh,activeMaterial,solverSettings,gravity,token,true);
+          ?baseline:await solveFlexible(mesh,activeMaterial,solverSettings,gravity,token,progress=>{
+            solverStatus.textContent=`${butterflyOn?'Crease ON: ':''}Solving · ${formatProgress(progress)}`;
+          });
         if(!solved||token!==generation)return;
         ({result,computationMs}=solved);
         if(compare&&!stiffness) baseline={key:baselineKey,...solved};
@@ -282,29 +299,54 @@ async function start() {
       } else {
         solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
       }
+      if(butterflyOn)solverStatus.textContent='Crease ON: '+solverStatus.textContent;
       if(butterflyClosed&&flexible)solverStatus.textContent='Closed-book display · butterfly concealed. '+solverStatus.textContent;
       solverStatus.classList.toggle('unconverged',flexible&&!result.converged);
       exports.forEach(button=>button.disabled=false);
       if(compare) {
         const on=result.converged?measureTipDihedral(mesh,result.positions):null;
         if(on===null) {
-          showComparison('Unavailable · '+(result.converged?'tip dihedral is undefined':result.reason));
+          const reason=result.converged?'tip dihedral is undefined':result.reason;
+          showComparison((butterflyOn?'Crease ON: Unavailable · ':'Unavailable · ')+reason+
+            (butterflyOn?' · Crease OFF: Pending (not started)':''));
         } else if(!stiffness) {
           showComparison('Crease resistance disabled',on,on,true);
         } else {
-          showComparison('Solving crease OFF…');
+          const pending=butterflyOn?'Crease ON: Converged · Crease OFF: Solving':'Solving crease OFF…';
+          if(butterflyOn)convergedOn=on;
+          showComparison(pending,null,convergedOn);
+          let lastProgress=-Infinity;
           const offSolve=baseline?.key===baselineKey
-            ?baseline:await solveFlexible(mesh,material,solverSettings,gravity,token,false);
+            ?baseline:await solveFlexible(mesh,material,solverSettings,gravity,token,butterflyOn?progress=>{
+              const now=performance.now();
+              if(now-lastProgress<150)return;
+              lastProgress=now;
+              comparisonStatus.textContent=`${pending} · ${formatProgress(progress)}`;
+            }:undefined);
           if(!offSolve||token!==generation)return;
           baseline={key:baselineKey,...offSolve};
           const off=offSolve.result.converged?measureTipDihedral(mesh,offSolve.result.positions):null;
-          if(off===null)showComparison('Unavailable · crease OFF '+(offSolve.result.converged?'dihedral is undefined':offSolve.result.reason));
-          else showComparison('',off,on);
+          if(off===null) {
+            const reason=offSolve.result.converged?'dihedral is undefined':offSolve.result.reason;
+            showComparison(butterflyOn?'Crease ON: Converged · Crease OFF: Unavailable · '+reason
+              :'Unavailable · crease OFF '+reason,null,convergedOn);
+          } else {
+            const status=butterflyOn?'Crease ON: Converged · Crease OFF: Converged · '+
+              formatProgress({iteration:offSolve.result.iterations,residual_N_m2:offSolve.result.residual_N_m2}):'';
+            showComparison(status,off,on);
+          }
         }
       }
     }catch(error) {
       if(token!==generation)return;
-      if(compare)showComparison('Unavailable · '+error.message);
+      if(compare) {
+        let message='Unavailable · '+error.message;
+        if(butterflyOn) {
+          message=convergedOn===null?'Crease ON: '+message+' · Crease OFF: Pending (not started)'
+            :'Crease ON: Converged · Crease OFF: '+message;
+        }
+        showComparison(message,null,convergedOn);
+      }
       if(!currentReport) {
         solverStatus.textContent=error.message;solverStatus.classList.add('unconverged');
       }
@@ -313,7 +355,7 @@ async function start() {
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
   document.querySelector('#geometry-type').addEventListener('change',()=>{
     const selected=document.querySelector('#geometry-type').value==='butterfly'?butterflyConfig:config;
-    document.querySelector('#resolution').value=selected.mesh_resolution??4;
+    if(geometrySelector.value==='triangle')resolutionSelector.value=selected.mesh_resolution??4;
     const preset={...defaultMaterial,...selected.material_defaults};
     document.querySelector('#mass').value=preset.mass_per_area_kg_m2;
     document.querySelector('#bending').value=preset.bending_stiffness_N_m;
@@ -351,11 +393,12 @@ async function start() {
     if(!creaseActive()||event.repeat||event.shiftKey) return;
     const {key}=event;
     if(key!=='['&&key!==']'&&key!=='0') return;
-    const next=key==='0'?0:Math.max(0,Math.min(creasePresets.length-1,creasePreset+(key===']'?1:-1)));
-    if(next===creasePreset) return;
+    const geometry=geometrySelector.value;
+    const previous=creasePreset[geometry];
+    const next=key==='0'?0:Math.max(0,Math.min(creasePresets.length-1,previous+(key===']'?1:-1)));
+    if(next===previous) return;
     event.preventDefault();
-    creasePreset=next;
-    creaseReadout.value=`${creasePresets[creasePreset]} N/rad²`;
+    creasePreset[geometry]=next;
     update(Number(slider.value));
   });
   update(90);

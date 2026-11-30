@@ -13,6 +13,10 @@ const point = (x,i) => x.slice(3*i,3*i+3);
 const mix = (a,b,c,u,v) => a.map((x,k) => x*(1-u-v)+b[k]*u+c[k]*v);
 const cot = (a,b) => dot(a,b)/norm(cross(a,b));
 
+export function supportsButterflyCrease(resolution,mounting) {
+  return resolution===2&&mounting==='spine_root_support';
+}
+
 export function buildMesh(config, angle, resolution = 4, geometryType = 'triangle') {
   if (!Number.isInteger(resolution) || resolution < 2 || resolution > 24) throw Error('Resolution must be an integer from 2 to 24');
   const p = solve(config, angle).landmarks_m;
@@ -25,15 +29,22 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
     Object.assign(p,solve(config,angle*ratio).landmarks_m);
   }
   if(mounting!=='raised_vfold')p.ridge_tip=[0,config.geometry.ridge_length_m,0];
+  let butterflyRestVertices;
   let vertices=[], triangles=[], pins=new Set(), ridge=new Map(), maps=[], uv=[], attachment_edges,free_boundaries;
   if(geometryType==='butterfly') {
     const topology=butterflyTopology(resolution);
     const spineOffset = config.support?.spine_offset_m ?? 0;
     if (!Number.isFinite(spineOffset)) throw Error('Invalid butterfly spine offset');
-    vertices = topology.vertices.map(({u, v, side}) => {
-      const [x, y, z] = mix(p.spine_origin, p[side === 0 ? 'left_wing_tip' : 'right_wing_tip'], p.ridge_tip, u, v);
+    const place=landmarks=>topology.vertices.map(({u, v, side}) => {
+      const [x, y, z] = mix(landmarks.spine_origin, landmarks[side === 0 ? 'left_wing_tip' : 'right_wing_tip'], landmarks.ridge_tip, u, v);
       return [x, y + spineOffset, z];
     });
+    vertices=place(p);
+    if(supportsButterflyCrease(resolution,mounting)) {
+      const rest=solve(config,90*config.support.wing_opening_ratio).landmarks_m;
+      rest.ridge_tip=[0,config.geometry.ridge_length_m,0];
+      butterflyRestVertices=place(rest);
+    }
     uv=topology.vertices.map(({u,v})=>[u,v]);
     triangles=topology.triangles;maps=topology.maps;pins=new Set(topology.pins);
     ridge=new Map(topology.ridge.map((id,i)=>[i,id]));
@@ -103,14 +114,19 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
   const markers=definitions.map(marker=>locateMarker(marker,uv,triangles));
   const ridgeIds=[...ridge.values()];
   let creaseReference={};
-  if(geometryType==='triangle') {
+  if(geometryType==='triangle'||butterflyRestVertices) {
     const creases=ridgeIds.slice(1).map((j,k)=>{
       const i=ridgeIds[k], adjacent=edges.get([Math.min(i,j),Math.max(i,j)].join(','));
       const left=adjacent.find(face=>face.panel===0), right=adjacent.find(face=>face.panel===1);
       return {ids:[i,j,left.opp,right.opp], length_m:norm(sub(vertices[j],vertices[i]))};
     });
-    const rest=solve(config,90).landmarks_m;
-    const restDihedral=dihedral(rest.spine_origin,rest.ridge_tip,rest.left_wing_tip,rest.right_wing_tip)?.angle;
+    let restDihedral;
+    if(butterflyRestVertices) {
+      restDihedral=dihedral(...creases[0].ids.map(id=>butterflyRestVertices[id]))?.angle;
+    } else {
+      const rest=solve(config,90).landmarks_m;
+      restDihedral=dihedral(rest.spine_origin,rest.ridge_tip,rest.left_wing_tip,rest.right_wing_tip)?.angle;
+    }
     creaseReference={creases,restDihedral};
   }
   return {...creaseReference,resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:ridgeIds,maps,markers,uv,attachment_edges,free_boundaries,
@@ -216,7 +232,7 @@ export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
     const mass=area*material.mass_per_area_kg_m2;
     for(let k=0;k<3;k++) {energy-=mass*gravity[k]*x[i*3+k];gradient[i*3+k]-=mass*gravity[k];}
   });
-  const k=mesh.geometry_type==='butterfly'?0:creaseStiffness(material);
+  const k=mesh.geometry_type==='butterfly'&&!supportsButterflyCrease(mesh.resolution,mesh.mounting)?0:creaseStiffness(material);
   if(k!==0) {
     const crease=evaluateCrease(mesh,x,k);
     if(!Number.isFinite(crease.energy)) return {energy:Infinity,gradient:null};
