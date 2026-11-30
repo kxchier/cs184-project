@@ -243,9 +243,10 @@ async function start() {
         ?'Experimental Butterfly crease response · Fixed resolution n=2 · Uncalibrated numerical model'
         :'Experimental Butterfly crease comparison unavailable at this resolution. Select n=2 to enable it.';
     }
-    const butterflyOn=geometryType==='butterfly'&&stiffness>0;
-    let convergedOn=null;
-    if(compare)showComparison(butterflyOn?'Crease OFF: Pending':'Solving…');
+    const creaseOn=stiffness>0;
+    const activeCrease=creaseOn?'Crease ON':'Crease OFF';
+    let convergedOn=null, cachedOffAngle=null;
+    if(compare)showComparison('Comparison pending…');
     try {
       const resolution=Number(resolutionSelector.value);
       const activeConfig=geometryType==='butterfly'?butterflyConfig:config;
@@ -281,16 +282,25 @@ async function start() {
       const flexible=modelMode.value==='flexible';let computationMs=0;
       // Config and resolution determine the reference mesh and its pins.
       const baselineKey=compare?JSON.stringify([activeConfig,angle,resolution,material,solverSettings,gravity]):null;
+      if(creaseOn&&baseline?.key===baselineKey&&baseline.result.converged) {
+        cachedOffAngle=measureTipDihedral(mesh,baseline.result.positions);
+      }
+      const offStatus=creaseOn?(cachedOffAngle===null?' · Crease OFF: Pending (not started)':' · Crease OFF: Converged'):'';
       if(flexible) {
-        solverStatus.textContent=butterflyOn?'Crease ON: Solving…':'Solving at a fixed angle…';
-        const cachedMain=compare&&!stiffness&&baseline?.key===baselineKey;
-        solverStatus.classList.toggle('solving',!cachedMain);
+        const cachedMain=compare&&!creaseOn&&baseline?.key===baselineKey;
+        const progressStatus=compare?comparisonStatus:solverStatus;
+        const solving=compare?`${activeCrease}: Solving`:'Solving';
+        solverStatus.textContent=compare?'Flexible simulation at a fixed angle':'Solving at a fixed angle…';
+        if(!cachedMain) {
+          progressStatus.classList.add('solving');
+          if(compare)showComparison(`${solving}…`,cachedOffAngle);
+        }
         const solved=cachedMain
           ?baseline:await solveFlexible(mesh,activeMaterial,solverSettings,gravity,token,progress=>{
-            solverStatus.textContent=`${butterflyOn?'Crease ON: ':''}Solving · ${formatProgress(progress)}`;
+            progressStatus.textContent=`${solving} · ${formatProgress(progress)}`;
           });
         if(!solved||token!==generation)return;
-        solverStatus.classList.remove('solving');
+        progressStatus.classList.remove('solving');
         ({result,computationMs}=solved);
         if(compare&&!stiffness) baseline={key:baselineKey,...solved};
         renderMesh(mesh,result.positions);
@@ -304,7 +314,7 @@ async function start() {
       } else {
         solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
       }
-      if(butterflyOn)solverStatus.textContent='Crease ON: '+solverStatus.textContent;
+      if(creaseOn)solverStatus.textContent='Crease ON: '+solverStatus.textContent;
       if(butterflyClosed&&flexible)solverStatus.textContent='Closed-book display · butterfly concealed. '+solverStatus.textContent;
       solverStatus.classList.toggle('unconverged',flexible&&!result.converged);
       exports.forEach(button=>button.disabled=false);
@@ -312,36 +322,36 @@ async function start() {
         const on=result.converged?measureTipDihedral(mesh,result.positions):null;
         if(on===null) {
           const reason=result.converged?'tip dihedral is undefined':result.reason;
-          showComparison((butterflyOn?'Crease ON: Unavailable · ':'Unavailable · ')+reason+
-            (butterflyOn?' · Crease OFF: Pending (not started)':''));
+          showComparison(`${activeCrease}: Unavailable · ${reason}${offStatus}`,cachedOffAngle);
         } else if(!stiffness) {
           showComparison('Crease resistance disabled',on,on,true);
         } else {
-          const pending=butterflyOn?'Crease OFF: Solving':'Solving crease OFF…';
-          const onSummary=butterflyOn?' · Crease ON: Converged':'';
+          const pending='Crease OFF: Solving';
+          const onSummary=' · Crease ON: Converged';
           const cachedOff=baseline?.key===baselineKey;
-          if(butterflyOn)convergedOn=on;
-          showComparison(pending+onSummary,null,convergedOn);
-          comparisonStatus.classList.toggle('solving',!cachedOff);
+          convergedOn=on;
+          if(!cachedOff) {
+            showComparison(pending+onSummary,null,convergedOn);
+            comparisonStatus.classList.add('solving');
+          }
           let lastProgress=-Infinity;
           const offSolve=cachedOff
-            ?baseline:await solveFlexible(mesh,material,solverSettings,gravity,token,butterflyOn?progress=>{
+            ?baseline:await solveFlexible(mesh,material,solverSettings,gravity,token,progress=>{
               const now=performance.now();
               if(now-lastProgress<150)return;
               lastProgress=now;
               comparisonStatus.textContent=`${pending} · ${formatProgress(progress)}${onSummary}`;
-            }:undefined);
+            });
           if(!offSolve||token!==generation)return;
           comparisonStatus.classList.remove('solving');
           baseline={key:baselineKey,...offSolve};
           const off=offSolve.result.converged?measureTipDihedral(mesh,offSolve.result.positions):null;
           if(off===null) {
             const reason=offSolve.result.converged?'dihedral is undefined':offSolve.result.reason;
-            showComparison(butterflyOn?'Crease ON: Converged · Crease OFF: Unavailable · '+reason
-              :'Unavailable · crease OFF '+reason,null,convergedOn);
+            showComparison('Crease ON: Converged · Crease OFF: Unavailable · '+reason,null,convergedOn);
           } else {
-            const status=butterflyOn?'Crease ON: Converged · Crease OFF: Converged · '+
-              formatProgress({iteration:offSolve.result.iterations,residual_N_m2:offSolve.result.residual_N_m2}):'';
+            const status='Crease ON: Converged · Crease OFF: Converged · '+
+              formatProgress({iteration:offSolve.result.iterations,residual_N_m2:offSolve.result.residual_N_m2});
             showComparison(status,off,on);
           }
         }
@@ -351,12 +361,10 @@ async function start() {
       solverStatus.classList.remove('solving');
       comparisonStatus.classList.remove('solving');
       if(compare) {
-        let message='Unavailable · '+error.message;
-        if(butterflyOn) {
-          message=convergedOn===null?'Crease ON: '+message+' · Crease OFF: Pending (not started)'
-            :'Crease ON: Converged · Crease OFF: '+message;
-        }
-        showComparison(message,null,convergedOn);
+        const message=`Unavailable · ${error.message}`;
+        const status=convergedOn!==null?'Crease ON: Converged · Crease OFF: '+message
+          :`${activeCrease}: ${message}`;
+        showComparison(status,cachedOffAngle,convergedOn);
       }
       if(!currentReport) {
         solverStatus.textContent=error.message;solverStatus.classList.add('unconverged');
@@ -398,7 +406,7 @@ async function start() {
       solverStatus.classList.remove('solving');
       comparisonStatus.classList.remove('solving');
       solverStatus.textContent='Updating opening angle…';
-      if(creaseActive())showComparison('Solving…');
+      if(creaseActive())showComparison('Comparison pending…');
       clearTimeout(foldTimer);
       foldTimer=setTimeout(()=>update(folded),70);
       return;
