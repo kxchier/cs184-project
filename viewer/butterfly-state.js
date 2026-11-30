@@ -4,6 +4,39 @@ import { bookPages, classifyGeometry } from '../geometry/geometry-validity.js';
 
 export const tolerances = Object.freeze({ distance_m: 1e-8, attachment_m: 1e-11, relative_area: 1e-6 });
 
+// UI guardrails for illustrative coefficients, not a guarantee of convergence.
+export const butterflyMaterialFields = Object.freeze({
+  mass_per_area_kg_m2: Object.freeze({ min: 0.01, max: 1, label: 'Areal mass', unit: 'kg/m²', input: 'butterfly-mass' }),
+  bending_stiffness_N_m: Object.freeze({ min: 1e-6, max: 0.01, label: 'Bending stiffness', unit: 'N·m', input: 'butterfly-bending' }),
+  stretching_modulus_N_m: Object.freeze({ min: 1, max: 100000, label: 'Stretching modulus', unit: 'N/m', input: 'butterfly-stretching' }),
+});
+
+// Uniform-sheet definition and illustrative inputs from Sofie Vargas's
+// b-flute-cardboard branch (8641515), docs/flexible-model.md.
+const thickness = 0.0001;
+const youngModulus = 218400000;
+export const butterflyMaterialPresets = Object.freeze({
+  baseline: Object.freeze({ ...defaultMaterial }),
+  uniform: Object.freeze({
+    ...defaultMaterial,
+    mass_per_area_kg_m2: 800 * thickness,
+    bending_stiffness_N_m: youngModulus * thickness ** 3 / (12 * (1 - defaultMaterial.poisson_ratio ** 2)),
+    stretching_modulus_N_m: youngModulus * thickness,
+  }),
+});
+
+export function validateButterflyMaterial(values) {
+  const material = { ...defaultMaterial };
+  for (const [key, { min, max, label, unit }] of Object.entries(butterflyMaterialFields)) {
+    const value = values?.[key];
+    if (!Number.isFinite(value) || value < min || value > max) {
+      throw new RangeError(`${label} must be between ${min} and ${max} ${unit}.`);
+    }
+    material[key] = value;
+  }
+  return Object.freeze(material);
+}
+
 function crossesPage(contact, mesh, positions, pages, roundoff) {
   if (contact.category !== 'panel_page' || contact.kind !== 'noncoplanar-contact') return false;
   const [triangle, page] = contact.ids;
@@ -117,7 +150,8 @@ export function butterflyState(config, selection, { solve = equilibrium, diagnos
 
   const mesh = buildButterflyMesh(config, angle, level);
   const pages = bookPages(config, angle);
-  const material = { ...defaultMaterial };
+  const material = flexible && Object.hasOwn(selection, 'material')
+    ? validateButterflyMaterial(selection.material) : { ...defaultMaterial };
   const gravity_m_s2 = [0, 0, gravity ? -9.81 : 0];
   let positions = mesh.reference;
   let solver = { status: 'reference' };

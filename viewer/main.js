@@ -4,7 +4,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { buildButterflyMesh } from './butterfly-mesh.js';
 import { bookPages } from '../geometry/geometry-validity.js';
 import { buildButterflyShowcase, setShowcaseOpening } from './butterfly-showcase.js';
-import { butterflyState, tolerances } from './butterfly-state.js';
+import { butterflyState, tolerances, butterflyMaterialFields, butterflyMaterialPresets, validateButterflyMaterial } from './butterfly-state.js';
 import { solve, validate } from './model.js';
 import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeReport, reportCSV } from './flexible.js';
 
@@ -226,6 +226,29 @@ async function start() {
   const butterflyGravity = document.querySelector('#butterfly-gravity');
   const butterflyContact = document.querySelector('#butterfly-contact');
   const showcaseInfo = document.querySelector('#showcase-info');
+  const materialControls = document.querySelector('#butterfly-material-controls');
+  const materialType = document.querySelector('#butterfly-material');
+  const customMaterial = document.querySelector('#butterfly-custom-material');
+  const materialValues = document.querySelector('#butterfly-material-values');
+  const materialFields = Object.entries(butterflyMaterialFields).map(([key, field]) => {
+    const input = document.querySelector('#' + field.input);
+    input.min = field.min;
+    input.max = field.max;
+    input.value = butterflyMaterialPresets.baseline[key];
+    return { key, input, unit: field.unit };
+  });
+  let lastCustom = butterflyMaterialPresets.baseline;
+
+  function materialSnapshot() {
+    const custom = materialType.value === 'custom';
+    const values = custom
+      ? Object.fromEntries(materialFields.map(({ key, input }) => [key, input.valueAsNumber]))
+      : butterflyMaterialPresets[materialType.value];
+    const snapshot = validateButterflyMaterial(values);
+    if (custom) lastCustom = snapshot;
+    return snapshot;
+  }
+
   const butterflyOpening = document.querySelector('#butterfly-opening');
   const butterflyAngleValue = document.querySelector('#butterfly-angle-value');
   const simulationUI = ['#reference-label', '#solver-status']
@@ -374,6 +397,25 @@ async function start() {
       angle: Number(butterflyAngle.value), level: Number(butterflyLevel.value),
       gravity: butterflyGravity.checked, flexible: modelMode.value === 'flexible',
     };
+    materialControls.hidden = !selection.flexible;
+    customMaterial.hidden = materialType.value !== 'custom';
+    if (selection.flexible) {
+      try {
+        selection.material = materialSnapshot();
+        materialValues.textContent = materialFields.map(({ key, unit }) =>
+          `${Number(selection.material[key].toPrecision(7))} ${unit}`).join(' · ');
+        if (materialType.value === 'uniform') {
+          materialValues.textContent += '. Gravity-on solves may reach the iteration limit, particularly with the refined mesh.';
+        }
+      } catch (error) {
+        clearButterfly();
+        materialValues.textContent = '';
+        solverStatus.classList.add('unconverged');
+        solverStatus.textContent = error.message;
+        butterflyContact.textContent = 'No equilibrium calculated for these material inputs.';
+        return;
+      }
+    }
     solverStatus.classList.remove('unconverged');
     solverStatus.textContent = selection.flexible ? 'Flexible solve pending · rigid preview' : 'Updating rigid geometry…';
     butterflyContact.textContent = 'Checking current angle…';
@@ -616,6 +658,19 @@ async function start() {
   for (const id of ['mass', 'bending', 'stretching', 'resolution', 'gravity']) {
     document.querySelector('#'+id).addEventListener('change', () => {
       if (activeGeometry === 'triangle') update(Number(exact.value));
+    });
+  }
+  materialType.addEventListener('change', () => {
+    if (materialType.value === 'custom') {
+      for (const { key, input } of materialFields) input.value = lastCustom[key];
+    }
+    if (activeGeometry === 'butterfly' && modelMode.value === 'flexible') updateButterfly();
+  });
+  for (const { input } of materialFields) {
+    input.addEventListener('input', () => {
+      if (activeGeometry === 'butterfly' && modelMode.value === 'flexible' && materialType.value === 'custom') {
+        updateButterfly();
+      }
     });
   }
   butterflyAngle.addEventListener('input', () => {

@@ -44,6 +44,20 @@
         <label for="butterfly-level">Mesh resolution</label>
         <select id="butterfly-level"><option value="0">Coarse</option><option value="1">Refined</option></select>
         <label class="check"><input id="butterfly-gravity" type="checkbox" checked> Gravity (−z, 9.81 m/s²)</label>
+        <div id="butterfly-material-controls" hidden>
+          <label for="butterfly-material">Material Type</label>
+          <select id="butterfly-material">
+            <option value="baseline">Illustrative baseline</option>
+            <option value="uniform">Uniform sheet (illustrative)</option>
+            <option value="custom">Custom</option>
+          </select>
+          <p id="butterfly-material-values" class="muted"></p>
+          <div id="butterfly-custom-material" hidden>
+            <label for="butterfly-mass">Areal mass (kg/m²)</label><input id="butterfly-mass" type="number" step="any" required>
+            <label for="butterfly-bending">Bending stiffness (N·m)</label><input id="butterfly-bending" type="number" step="any" required>
+            <label for="butterfly-stretching">Stretching modulus (N/m)</label><input id="butterfly-stretching" type="number" step="any" required>
+          </div>
+        </div>
         <label class="check"><input id="triangle-baseline-overlay" type="checkbox"> Show triangular V-fold baseline (dashed)</label>
         <p class="muted">Illustrative default material. Flexible mode solves a static equilibrium at the selected angle. Convergence does not establish clearance.</p>
       </div>

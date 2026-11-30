@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { butterflyState, tolerances } from '../viewer/butterfly-state.js';
+import { butterflyState, tolerances, butterflyMaterialPresets, validateButterflyMaterial } from '../viewer/butterfly-state.js';
 import { buildButterflyMesh } from '../viewer/butterfly-mesh.js';
 import { defaultMaterial, defaultSolver, equilibrium, sampleMarkers } from '../viewer/flexible.js';
 import { bookPages, classifyGeometry } from '../geometry/geometry-validity.js';
@@ -36,6 +36,38 @@ test('each viewer combination maps the exact topology, pages, landmarks and solv
     assert.equal(state.contactRecords.length, 0);
     if (gravity) assert.notDeepEqual(positions, state.mesh.reference);
     else assert.deepEqual(positions, state.mesh.reference);
+  }
+});
+
+test('material selection reaches the unchanged equilibrium solver and preserves the historical default', () => {
+  const baseline = butterflyState(config, initial);
+  const selected = { ...initial, material: butterflyMaterialPresets.baseline };
+  assert.deepEqual(butterflyState(config, selected), { ...baseline, selection: selected });
+  const uniform = butterflyMaterialPresets.uniform;
+  assert.equal(uniform.mass_per_area_kg_m2, 0.08);
+  assert.equal(uniform.stretching_modulus_N_m, 21840);
+  assert.ok(Math.abs(uniform.bending_stiffness_N_m - 0.00002) < 1e-18);
+  const custom = validateButterflyMaterial({ ...uniform, mass_per_area_kg_m2: 0.16 });
+  const result = butterflyState(config, { ...initial, material: custom }, {
+    solve(mesh, material, settings, gravity) {
+      assert.deepEqual(material, custom);
+      assert.ok(Object.isFrozen(material));
+      assert.equal(settings, defaultSolver);
+      return equilibrium(mesh, material, settings, gravity);
+    },
+  });
+  assert.deepEqual(result.material, custom);
+});
+
+test('explicit invalid Butterfly material never reaches the solver', () => {
+  for (const material of [
+    undefined, {}, { ...defaultMaterial, mass_per_area_kg_m2: NaN },
+    { ...defaultMaterial, bending_stiffness_N_m: 0 },
+    { ...defaultMaterial, stretching_modulus_N_m: 2.53e6 },
+  ]) {
+    assert.throws(() => butterflyState(config, { ...initial, material }, {
+      solve() { assert.fail('Invalid material reached the solver'); },
+    }), RangeError);
   }
 });
 
