@@ -163,6 +163,12 @@ async function start() {
     }
   }
   const modelMode=document.querySelector('#model-mode');
+  const geometrySelector=document.querySelector('#geometry-type');
+  const creaseControls=document.querySelector('#crease-controls');
+  const creaseReadout=document.querySelector('#crease-stiffness');
+  const creasePresets=[0,0.00003,0.0001,0.0003,0.001];
+  let creasePreset=0;
+  const creaseActive=()=>geometrySelector.value==='triangle'&&modelMode.value==='flexible';
   const solverStatus=document.querySelector('#solver-status');
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
   function renderMesh(mesh,positions) {
@@ -185,9 +191,10 @@ async function start() {
   async function update(angle) {
     const token=++generation;
     currentReport=null;exports.forEach(button=>button.disabled=true);
+    creaseControls.hidden=!creaseActive();
     try {
       const resolution=Number(document.querySelector('#resolution').value);
-      const geometryType=document.querySelector('#geometry-type').value;
+      const geometryType=geometrySelector.value;
       const activeConfig=geometryType==='butterfly'?butterflyConfig:config;
       const activeGeometry=activeConfig.geometry;
       document.querySelector('#fold-description').textContent=geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
@@ -197,6 +204,7 @@ async function start() {
       const mesh=buildMesh(activeConfig,angle,resolution,geometryType);
       const material={...defaultMaterial,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
         bending_stiffness_N_m:Number(document.querySelector('#bending').value),stretching_modulus_N_m:Number(document.querySelector('#stretching').value)};
+      if(creaseActive()&&creasePreset!==0) material.crease_stiffness_N_rad2=creasePresets[creasePreset];
       const gravity=document.querySelector('#gravity').checked?[0,0,-9.81]:[0,0,0];
       for(const id of ['mass','bending','stretching']) {
         const input=document.querySelector('#'+id);
@@ -266,6 +274,19 @@ async function start() {
   slider.addEventListener('input', () => update(Number(slider.value)));
   exact.addEventListener('input', () => {
     if (exact.value !== '' && exact.validity.valid) update(Number(exact.value));
+  });
+  window.addEventListener('keydown',event=>{
+    if(!creaseActive()||event.defaultPrevented||event.repeat||event.isComposing||
+        event.altKey||event.ctrlKey||event.metaKey||event.shiftKey) return;
+    if(event.composedPath().some(node=>node.isContentEditable||node.matches?.('input, textarea, select'))) return;
+    const {key}=event;
+    if(key!=='['&&key!==']'&&key!=='0') return;
+    const next=key==='0'?0:Math.max(0,Math.min(creasePresets.length-1,creasePreset+(key===']'?1:-1)));
+    if(next===creasePreset) return;
+    event.preventDefault();
+    creasePreset=next;
+    creaseReadout.value=`${creasePresets[creasePreset]} N/rad²`;
+    update(Number(slider.value));
   });
   update(90);
   function resize() {
