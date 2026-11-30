@@ -110,7 +110,7 @@ function summarizeGeometry(geometry, mesh, positions, pages) {
 
 export function butterflyState(config, selection, { solve = equilibrium, diagnose = classifyGeometry } = {}) {
   const { angle, level, gravity, flexible } = selection;
-  if (![60, 90].includes(angle) || ![0, 1].includes(level) ||
+  if (!Number.isFinite(angle) || angle < 0 || angle > 180 || ![0, 1].includes(level) ||
       typeof gravity !== 'boolean' || typeof flexible !== 'boolean') {
     throw new RangeError('Unsupported butterfly configuration');
   }

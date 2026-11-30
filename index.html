@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>V-fold · Material-effects milestone</title>
   <link rel="stylesheet" href="viewer/style.css">
+  <style>
+    #reference-label[hidden], #solver-status[hidden] { display: none; }
+  </style>
   <script type="importmap">
     {"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}
   </script>
@@ -18,10 +21,10 @@
     </section>
     <aside>
       <label for="geometry-mode">Geometry</label>
-      <select id="geometry-mode"><option value="triangle">Triangular V-fold</option><option value="butterfly">Butterfly</option></select>
-      <label for="model-mode">Model</label>
+      <select id="geometry-mode"><option value="triangle">Triangle</option><option value="butterfly">Butterfly</option></select>
+      <label id="model-label" for="model-mode">Model</label>
       <select id="model-mode"><option value="rigid">Rigid geometric baseline</option><option value="flexible">Flexible panels under gravity</option></select>
-      <label class="check"><input id="reference-overlay" type="checkbox"> Show rigid reference</label>
+      <label id="reference-label" class="check"><input id="reference-overlay" type="checkbox"> Show rigid reference</label>
       <p id="solver-status" role="status">Rigid baseline · prescribed geometry</p>
       <div id="triangle-angle">
         <h2 style="margin-top: 18px">Book opening</h2>
@@ -31,15 +34,21 @@
         <label class="exact" for="exact-angle">Exact angle (degrees)</label>
         <input id="exact-angle" type="number" min="0" max="180" step="any" value="90">
       </div>
-      <div id="butterfly-controls" hidden>
+      <div id="butterfly-opening" hidden>
         <h2>Book opening</h2>
-        <label for="butterfly-angle">Opening angle</label>
-        <select id="butterfly-angle"><option value="60">60°</option><option value="90" selected>90°</option></select>
+        <label for="butterfly-angle">Opening angle <output id="butterfly-angle-value" for="butterfly-angle">90°</output></label>
+        <input id="butterfly-angle" type="range" min="0" max="180" step="0.1" value="90">
+        <div class="endpoints"><span>0° closed</span><span>180° flat</span></div>
+      </div>
+      <div id="butterfly-controls" hidden>
         <label for="butterfly-level">Mesh resolution</label>
         <select id="butterfly-level"><option value="0">Coarse</option><option value="1">Refined</option></select>
         <label class="check"><input id="butterfly-gravity" type="checkbox" checked> Gravity (−z, 9.81 m/s²)</label>
         <label class="check"><input id="triangle-baseline-overlay" type="checkbox"> Show triangular V-fold baseline (dashed)</label>
-        <p class="muted">Illustrative default material. Flexible mode solves a static equilibrium at the selected angle.</p>
+        <p class="muted">Illustrative default material. Flexible mode solves a static equilibrium at the selected angle. Convergence does not establish clearance.</p>
+      </div>
+      <div id="showcase-info" hidden>
+        <p>Illustrative kinematic visualization. Not a flexible-equilibrium simulation.</p>
       </div>
       <button id="reset" type="button">Reset camera</button>
       <div id="triangle-details">
