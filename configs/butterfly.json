@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "name": "butterfly-body-supported-001",
+  "model": "rigid_ideal_hinges",
+  "units": "SI",
+  "frame": "spine_y_symmetric_pages_z_up",
+  "geometry": {
+    "attachment_length_m": 0.07511329579449413,
+    "ridge_length_m": 0.04352,
+    "crease_angle_deg": 60.74393235903997
+  },
+  "material": {},
+  "opening_angles_deg": [
+    0,
+    30,
+    60,
+    90,
+    120,
+    150,
+    180
+  ],
+  "solver_settings": {
+    "max_iterations": 16000
+  },
+  "mounting": "spine_root_support",
+  "support": {
+    "wing_opening_ratio": 0.65,
+    "root_width_u": 0.1,
+    "spine_offset_m": 0.02,
+    "description": "Prescribed narrow body supports; not page-edge glue or calibrated crease elasticity"
+  },
+  "mesh_resolution": 2,
+  "material_defaults": {
+    "bending_stiffness_N_m": 0.0005
+  }
+}

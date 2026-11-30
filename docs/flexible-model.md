@@ -1,8 +1,9 @@
 # Flexible panel model
 
 The flexible model starts from the rigid V-fold shape and lets gravity bend the
-panels. The page attachment edges stay fixed. The panel interiors, free edges,
-and shared ridge can move.
+panels. The page attachment edges stay fixed. The original triangle’s panel interiors, free edges, and shared ridge can move.
+The butterfly instead fixes its central crease and a narrow root strip along
+the book spine. Its outer wings are free; they are not attached to the pages. See [mounting notes](butterfly.md).
 
 The implementation is in `viewer/flexible.js`, used by the viewer, tests, and
 batch experiments. The Python rigid solver is unchanged. Material values are
@@ -71,10 +72,11 @@ or calculated from its thickness.
 
 ## Mesh and folds
 
-Each panel is divided into n² triangles. The two panels share the same vertex
+Each original triangular panel is divided into n² triangles. The
+[butterfly](butterfly.md) uses five subdivided base triangles per wing. The two panels share the same vertex
 IDs along the ridge, so they cannot separate there. All vertices on O–L and O–R
-are fixed to the pages. Every other vertex is free in 3D, including the ridge
-except for O. We do not enforce symmetry on the free vertices.
+are fixed to the pages. For the original triangle, every other vertex is free in 3D, including the ridge
+except for O. The butterfly uses the separate body support described above. We do not enforce symmetry on the free vertices.
 
 Bending energy applies only inside each panel. There is no bending term across
 the ridge or between a panel and page: those folds are ideal hinges with no
@@ -117,7 +119,7 @@ change. These iterations find a static shape; they do not represent physical tim
 
 JSON saves the configuration, angle, material values, gravity, mesh resolution,
 solver settings, convergence, timing, mesh connections, and reference/deformed
-vertex positions. JSON and CSV both save the eight landmarks and their reference
+vertex positions. JSON and CSV save eight landmarks for triangles or ten for the butterfly, with reference
 positions, deformed positions, and displacement magnitudes. CSV repeats the
 geometry and solve settings for each marker. The original Python rigid exports
 are still available; viewer exports use the selected model.
@@ -126,7 +128,9 @@ We report maximum vertex displacement and area-weighted RMS displacement from
 the rigid shape. Stretching error is the RMS and maximum absolute relative
 edge-length change over unique mesh edges. Time covers the solver only and
 varies by machine. These are numerical checks, not errors against real paper.
-See the [batch results](../results/milestone.md) for the 16-case comparison.
+See the [batch results](../results/milestone.md) for the 16-case comparison and
+the [soft 150° investigation](../results/soft-150-investigation.md) for follow-up
+checks of mesh resolution, starting shapes, and page crossings.
 
 ## Limits
 

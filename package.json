@@ -5,7 +5,9 @@
   "scripts": {
     "start": "python3 -m http.server 8000 --bind 127.0.0.1",
     "test": "python3 -m unittest discover -s tests -v && node --test tests/*.test.js",
-    "experiment": "node experiments/batch.mjs"
+    "experiment": "node experiments/batch.mjs",
+    "investigate": "node experiments/investigate-soft.mjs && node experiments/summarize-soft.mjs",
+    "butterfly-check": "node experiments/butterfly.mjs"
   },
   "dependencies": {
     "three": "0.170.0"

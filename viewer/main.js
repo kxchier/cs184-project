@@ -12,6 +12,10 @@ async function start() {
   if (!response.ok) throw new Error(`Configuration request failed: ${response.status}`);
   const config = await response.json();
   validate(config);
+  const butterflyResponse = await fetch('./configs/butterfly.json');
+  if(!butterflyResponse.ok)throw Error('Could not load butterfly configuration');
+  const butterflyConfig = await butterflyResponse.json();
+  validate(butterflyConfig);
   const g = config.geometry;
   const size = Math.max(g.attachment_length_m, g.ridge_length_m);
   const scene = new THREE.Scene();
@@ -20,7 +24,9 @@ async function start() {
   camera.up.set(0, 0, 1);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.domElement.setAttribute('aria-label', '3D book pages and triangular V-fold panels');
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.domElement.setAttribute('aria-label', '3D book pages and V-fold wings');
   viewport.appendChild(renderer.domElement);
   const labels = new CSS2DRenderer();
   Object.assign(labels.domElement.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
@@ -30,8 +36,13 @@ async function start() {
   controls.minDistance = size * 0.5;
   controls.maxDistance = size * 15;
   function resetCamera() {
-    camera.position.set(size * 1.8, -size * 2.8, size * 3.4);
-    controls.target.set(0, size * 0.35, size * 0.25);
+    if(document.querySelector('#geometry-type').value==='butterfly') {
+      camera.position.set(0,-size*1.6,size*4.5);
+      controls.target.set(0,size*0.65,size*0.15);
+    } else {
+      camera.position.set(size * 1.8, -size * 2.8, size * 3.4);
+      controls.target.set(0, size * 0.35, size * 0.25);
+    }
     controls.update();
   }
   resetCamera();
@@ -39,6 +50,11 @@ async function start() {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x808890, 1.5));
   const light = new THREE.DirectionalLight(0xffffff, 1.2);
   light.position.set(size, -size, size * 3);
+  light.castShadow=true;
+  light.shadow.mapSize.set(1024,1024);
+  Object.assign(light.shadow.camera,{left:-size*2.5,right:size*2.5,top:size*2.5,bottom:-size*2.5,near:size*0.1,far:size*10});
+  light.shadow.normalBias=size*0.0005;
+  light.shadow.camera.updateProjectionMatrix();
   scene.add(light);
 
   function surface(color, panel = false) {
@@ -46,16 +62,19 @@ async function start() {
     const material = new THREE.MeshStandardMaterial({
       color, side: THREE.DoubleSide, roughness: 0.85,
       // Depth bias separates coplanar panel/page drawing at 180° without moving landmarks.
-      polygonOffset: true, polygonOffsetFactor: panel ? -2 : 1,
-      polygonOffsetUnits: panel ? -2 : 1,
+      polygonOffset: panel, polygonOffsetFactor: panel ? -2 : 0,
+      polygonOffsetUnits: panel ? -2 : 0,
     });
     const mesh = new THREE.Mesh(geometry, material);
+    mesh.castShadow=panel;mesh.receiveShadow=!panel;
     scene.add(mesh);
     return mesh;
   }
   function setSurface(mesh, points, indices) {
     mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
     mesh.geometry.setIndex(indices);
+    // Topology switches can change vertex count; Three.js reuses an existing normal buffer.
+    if(mesh.geometry.getAttribute('normal')?.count!==points.length)mesh.geometry.deleteAttribute('normal');
     mesh.geometry.computeVertexNormals();
     mesh.geometry.computeBoundingSphere();
   }
@@ -78,7 +97,7 @@ async function start() {
   const hinges = [line('#687984', size * 0.004), line('#687984', size * 0.004), line('#687984', size * 0.004)];
   const freeEdges = [line('#637985', size * 0.002), line('#7e8d97', size * 0.002)];
   const overlay = panels.map(() => {
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({color:'#677c89',wireframe:true,transparent:true,opacity:0.35,depthTest:false}));
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({color:'#677c89',wireframe:true,transparent:true,opacity:0.35,depthTest:true,depthWrite:false}));
     scene.add(mesh); return mesh;
   });
   const curves = [0,1,2].map(() => {const curve=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#52616b'}));scene.add(curve);return curve;});
@@ -96,10 +115,11 @@ async function start() {
     return new CSS2DObject(element);
   }
   const landmarks = [
-    ['spine_origin', 'O · spine origin'], ['left_wing_tip', 'L · left wing tip'],
-    ['right_wing_tip', 'R · right wing tip'], ['ridge_tip', 'C · ridge tip'],
+    ['spine_origin', 'O · spine origin'], ['left_wing_tip', 'L · left tip'],
+    ['right_wing_tip', 'R · right tip'], ['ridge_tip', 'C · ridge tip'],
     ['left_interior', 'IL · left interior'], ['right_interior', 'IR · right interior'],
     ['left_free_midpoint', 'FL · left free midpoint'], ['right_free_midpoint', 'FR · right free midpoint'],
+    ['left_outer_tip', 'BL · left butterfly tip'], ['right_outer_tip', 'BR · right butterfly tip'],
   ].map(([key, name]) => {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(size * 0.009, 16, 12),
       new THREE.MeshBasicMaterial({ color: '#52616b' }));
@@ -110,8 +130,9 @@ async function start() {
     const row = document.createElement('tr');
     row.innerHTML = `<td>${name.split(' · ')[0]}</td><td></td><td></td><td></td>`;
     document.querySelector('#coordinates').appendChild(row);
-    return { key, marker, row };
+    return { key, marker, row, tag };
   });
+  document.querySelector('#show-labels').addEventListener('change',event=>landmarks.forEach(({tag})=>tag.visible=event.target.checked));
   // A small fixed-frame triad uses the same world axes as the exported data.
   const triadOrigin = new THREE.Vector3(-size * 1.2, -size * 0.4, 0);
   for (const [direction, color, name] of [
@@ -127,7 +148,20 @@ async function start() {
     `a = ${g.attachment_length_m} m · h = ${g.ridge_length_m} m · β = ${g.crease_angle_deg}°`;
   const slider = document.querySelector('#angle');
   const exact = document.querySelector('#exact-angle');
-  let generation=0, currentReport=null;
+  let generation=0, currentReport=null, butterflyClosed=false;
+  const pageRay=new THREE.Raycaster();
+  function applyVisibility() {
+    panels.forEach(mesh=>mesh.visible=!butterflyClosed);
+    curves.forEach(mesh=>mesh.visible=!butterflyClosed);
+    overlay.forEach(mesh=>mesh.visible=!butterflyClosed&&document.querySelector('#reference-overlay').checked);
+    for(const landmark of landmarks) {
+      const target=landmark.marker.position;
+      const ray=target.clone().sub(camera.position),distance=ray.length();
+      pageRay.set(camera.position,ray.normalize());
+      const occluded=pageRay.intersectObjects(pages,false).some(hit=>hit.distance<distance-0.00001);
+      landmark.marker.visible=landmark.available&&!butterflyClosed&&!occluded;
+    }
+  }
   const modelMode=document.querySelector('#model-mode');
   const solverStatus=document.querySelector('#solver-status');
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
@@ -135,11 +169,15 @@ async function start() {
     const points=Array.from({length:positions.length/3},(_,i)=>positions.slice(i*3,i*3+3));
     panels.forEach((panel,i)=>setSurface(panel,points,mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids)));
     const p=sampleMarkers(mesh,positions);
-    [p.left_wing_tip,p.right_wing_tip].forEach((tip,i)=>setLine(hinges[i],p.spine_origin,tip));
+    [p.left_wing_tip,p.right_wing_tip].forEach((tip,i)=>{hinges[i].visible=mesh.geometry_type==='triangle';if(hinges[i].visible)setLine(hinges[i],p.spine_origin,tip);});
     hinges[2].visible=false;freeEdges.forEach(edge=>edge.visible=false);
     setCurve(curves[0],mesh.ridge,positions);
-    mesh.maps.forEach((map,side)=>setCurve(curves[side+1],Array.from({length:mesh.resolution+1},(_,i)=>map.get(`${i},${mesh.resolution-i}`)),positions));
-    for(const {key,marker,row} of landmarks) {
+    mesh.free_boundaries.forEach((ids,side)=>setCurve(curves[side+1],ids,positions));
+    for(const landmark of landmarks) {
+      const {key,marker,row}=landmark;
+      landmark.available=Boolean(p[key]);
+      marker.visible=Boolean(p[key]);row.hidden=!p[key];
+      if(!p[key])continue;
       marker.position.set(...p[key]);
       p[key].forEach((v,i)=>row.cells[i+1].textContent=v.toFixed(5));
     }
@@ -149,7 +187,14 @@ async function start() {
     currentReport=null;exports.forEach(button=>button.disabled=true);
     try {
       const resolution=Number(document.querySelector('#resolution').value);
-      const mesh=buildMesh(config,angle,resolution);
+      const geometryType=document.querySelector('#geometry-type').value;
+      const activeConfig=geometryType==='butterfly'?butterflyConfig:config;
+      const activeGeometry=activeConfig.geometry;
+      document.querySelector('#fold-description').textContent=geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
+      const solverSettings={...defaultSolver,...activeConfig.solver_settings};
+      document.querySelector('#solver-notes').textContent=`ν = 0.3 · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. No contact or self-intersection handling.`;
+      document.querySelector('#geometry').textContent=`a = ${activeGeometry.attachment_length_m} m · h = ${activeGeometry.ridge_length_m} m · β = ${activeGeometry.crease_angle_deg}°`;
+      const mesh=buildMesh(activeConfig,angle,resolution,geometryType);
       const material={...defaultMaterial,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
         bending_stiffness_N_m:Number(document.querySelector('#bending').value),stretching_modulus_N_m:Number(document.querySelector('#stretching').value)};
       const gravity=document.querySelector('#gravity').checked?[0,0,-9.81]:[0,0,0];
@@ -157,10 +202,15 @@ async function start() {
         const input=document.querySelector('#'+id);
         if(input.value===''||!input.validity.valid) throw Error('Enter valid material settings.');
       }
+      butterflyClosed=geometryType==='butterfly'&&angle<=0.001;
       const half=angle*Math.PI/360;
       for(const [i,sign] of [[0,-1],[1,1]]) {
         const x=sign*size*1.3*Math.sin(half),z=size*1.3*Math.cos(half);
-        setSurface(pages[i],[[0,-size*.35,0],[x,-size*.35,z],[x,size*1.45,z],[0,size*1.45,0]],[0,1,2,0,2,3]);
+        const inner=[[0,-size*.35,0],[x,-size*.35,z],[x,size*1.45,z],[0,size*1.45,0]];
+        // Visual backing is outside the book interior; simulation still uses ideal page planes.
+        const thickness=0.001;
+        const outer=inner.map(p=>[p[0]+sign*thickness*Math.cos(half),p[1],p[2]-thickness*Math.sin(half)]);
+        setSurface(pages[i],[...inner,...outer],[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);
         setSurface(overlay[i],Array.from({length:mesh.reference.length/3},(_,j)=>mesh.reference.slice(j*3,j*3+3)),mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids));
         overlay[i].visible=document.querySelector('#reference-overlay').checked;
       }
@@ -170,7 +220,7 @@ async function start() {
       const flexible=modelMode.value==='flexible';let computationMs=0;
       if(flexible) {
         solverStatus.textContent='Solving at a fixed angle…';
-        const iterator=relax(mesh,material,defaultSolver,gravity);
+        const iterator=relax(mesh,material,solverSettings,gravity);
         let step;
         do {
           const start=performance.now();step=iterator.next();computationMs+=performance.now()-start;
@@ -183,24 +233,34 @@ async function start() {
         result=step.value;renderMesh(mesh,result.positions);
       }
       if(token!==generation)return;
-      currentReport=makeReport(config,angle,mesh,material,defaultSolver,result,computationMs,gravity);
+      currentReport=makeReport(activeConfig,angle,mesh,material,solverSettings,result,computationMs,gravity);
       if(!flexible) {
-        currentReport.model='rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
+        currentReport.model=mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
         currentReport.convergence={converged:null,reason:'not_applicable_prescribed_geometry',iterations:0,residual_N_m2:null};
-        solverStatus.textContent='Rigid geometric baseline · no material simulation';
+        solverStatus.textContent=butterflyClosed?'Closed book · butterfly concealed (display only)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
       } else {
         solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
       }
+      if(butterflyClosed&&flexible)solverStatus.textContent='Closed-book display · butterfly concealed. '+solverStatus.textContent;
       solverStatus.classList.toggle('unconverged',flexible&&!result.converged);
       exports.forEach(button=>button.disabled=false);
     }catch(error) {if(token===generation) {solverStatus.textContent=error.message;solverStatus.classList.add('unconverged');}}
   }
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
-  document.querySelector('#reference-overlay').addEventListener('change',event=>overlay.forEach(mesh=>mesh.visible=event.target.checked));
+  document.querySelector('#geometry-type').addEventListener('change',()=>{
+    const selected=document.querySelector('#geometry-type').value==='butterfly'?butterflyConfig:config;
+    document.querySelector('#resolution').value=selected.mesh_resolution??4;
+    const preset={...defaultMaterial,...selected.material_defaults};
+    document.querySelector('#mass').value=preset.mass_per_area_kg_m2;
+    document.querySelector('#bending').value=preset.bending_stiffness_N_m;
+    document.querySelector('#stretching').value=preset.stretching_modulus_N_m;
+    update(Number(exact.value));resetCamera();
+  });
+  document.querySelector('#reference-overlay').addEventListener('change',()=>applyVisibility());
   function download(format) {
     if(!currentReport)return;
     const blob=new Blob([format==='json'?JSON.stringify(currentReport,null,2):reportCSV([currentReport])],{type:format==='json'?'application/json':'text/csv'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`vfold-${modelMode.value}-${exact.value}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`vfold-${currentReport.geometry_type}-${modelMode.value}-${exact.value}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   exports[0].addEventListener('click',()=>download('json'));exports[1].addEventListener('click',()=>download('csv'));
   slider.addEventListener('input', () => update(Number(slider.value)));
@@ -223,6 +283,8 @@ async function start() {
   });
   renderer.setAnimationLoop(() => {
     controls.update();
+    scene.updateMatrixWorld();
+    applyVisibility();
     renderer.render(scene, camera);
     labels.render(scene, camera);
   });

@@ -35,6 +35,6 @@ Each run starts from the raised rigid shape. Settings and meshes: `milestone.jso
 | 150° | 0.000002 | 68.0% | 15.344 |
 | 150° | 0.00002 | -4.5% | 0.028 |
 
-With D = 2e−5 N·m, refining the mesh moves the markers by less than 0.03 mm, while RMS deformation changes by about 5–7%. The softer panels change more: about 15% at 120° and 68% at 150°, including a 15 mm marker shift. We cannot treat the soft 150° result as mesh-converged. It may need a finer mesh or may settle on a different branch; we have not checked which. The separate 90° test also shows less deformation as stiffness increases.
+With D = 2e−5 N·m, refining the mesh moves the markers by less than 0.03 mm, while RMS deformation changes by about 5–7%. The softer panels change more: about 15% at 120° and 68% at 150°, including a 15 mm marker shift. We cannot treat the soft 150° result as mesh-converged. A [follow-up investigation](soft-150-investigation.md) found different stationary shapes depending on the starting shape, along with page intersections. The separate 90° test also shows less deformation as stiffness increases.
 
 Two resolutions are not enough to prove mesh convergence. Check marker shifts as well as RMS deformation, since its sampling changes with the mesh. Passing the force tolerance does not show that a result matches real paper or avoids intersections. Large strains can also break the bending approximation. Times cover the solver only, excluding mesh generation and rendering, and vary between runs.

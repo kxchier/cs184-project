@@ -1,5 +1,6 @@
 // SI units. Isometric quadratic bending + StVK membrane; docs/flexible-model.md.
 import { solve } from './model.js';
+import { butterflyTopology, butterflyOutline, butterflyLowerTip, butterflyUpperTip, locateMarker } from './butterfly.js';
 export const defaultMaterial = { mass_per_area_kg_m2: 0.08, bending_stiffness_N_m: 0.00002,
   stretching_modulus_N_m: 100, poisson_ratio: 0.3, illustrative_uncalibrated: true };
 export const defaultSolver = { max_iterations: 6000, residual_tolerance_N_m2: 0.005,
@@ -12,17 +13,41 @@ const point = (x,i) => x.slice(3*i,3*i+3);
 const mix = (a,b,c,u,v) => a.map((x,k) => x*(1-u-v)+b[k]*u+c[k]*v);
 const cot = (a,b) => dot(a,b)/norm(cross(a,b));
 
-export function buildMesh(config, angle, resolution = 4) {
+export function buildMesh(config, angle, resolution = 4, geometryType = 'triangle') {
   if (!Number.isInteger(resolution) || resolution < 2 || resolution > 24) throw Error('Resolution must be an integer from 2 to 24');
   const p = solve(config, angle).landmarks_m;
-  const vertices=[], triangles=[], pins=new Set(), ridge=new Map(), maps=[];
+  if(!['triangle','butterfly'].includes(geometryType))throw Error('Unknown geometry type');
+  const mounting=geometryType==='butterfly'?(config.mounting??'spine'):'raised_vfold';
+  if(!['spine','raised_vfold','spine_root_support'].includes(mounting))throw Error('Unknown mounting');
+  if(mounting==='spine_root_support') {
+    const ratio=config.support?.wing_opening_ratio,width=config.support?.root_width_u;
+    if(!Number.isFinite(ratio)||ratio<=0||ratio>=1||!Number.isFinite(width)||width<=0||width>=0.3)throw Error('Invalid body support settings');
+    Object.assign(p,solve(config,angle*ratio).landmarks_m);
+  }
+  if(mounting!=='raised_vfold')p.ridge_tip=[0,config.geometry.ridge_length_m,0];
+  let vertices=[], triangles=[], pins=new Set(), ridge=new Map(), maps=[], uv=[], attachment_edges,free_boundaries;
+  if(geometryType==='butterfly') {
+    const topology=butterflyTopology(resolution);
+    const spineOffset = config.support?.spine_offset_m ?? 0;
+    if (!Number.isFinite(spineOffset)) throw Error('Invalid butterfly spine offset');
+    vertices = topology.vertices.map(({u, v, side}) => {
+      const [x, y, z] = mix(p.spine_origin, p[side === 0 ? 'left_wing_tip' : 'right_wing_tip'], p.ridge_tip, u, v);
+      return [x, y + spineOffset, z];
+    });
+    uv=topology.vertices.map(({u,v})=>[u,v]);
+    triangles=topology.triangles;maps=topology.maps;pins=new Set(topology.pins);
+    ridge=new Map(topology.ridge.map((id,i)=>[i,id]));
+    if(mounting==='spine')topology.ridge.forEach(id=>pins.add(id));
+    if(mounting==='spine_root_support')topology.vertices.forEach(({u},id)=>{if(u<=config.support.root_width_u+1e-12)pins.add(id);});
+    attachment_edges=topology.attachment_edges;free_boundaries=topology.free_boundaries;
+  } else {
   for (let side=0; side<2; side++) {
     const map=new Map(); maps.push(map);
     const tip=p[side===0?'left_wing_tip':'right_wing_tip'];
     for (let j=0;j<=resolution;j++) for (let i=0;i<=resolution-j;i++) {
       let id;
       if (i===0 && ridge.has(j)) id=ridge.get(j);
-      else { id=vertices.length; vertices.push(mix(p.spine_origin,tip,p.ridge_tip,i/resolution,j/resolution)); }
+      else { id=vertices.length; vertices.push(mix(p.spine_origin,tip,p.ridge_tip,i/resolution,j/resolution)); uv.push([i/resolution,j/resolution]); }
       if(i===0) ridge.set(j,id);
       if(j===0) pins.add(id);
       map.set(`${i},${j}`,id);
@@ -32,6 +57,9 @@ export function buildMesh(config, angle, resolution = 4) {
       add([map.get(`${i},${j}`),map.get(`${i+1},${j}`),map.get(`${i},${j+1}`)]);
       if(i+j<resolution-1) add([map.get(`${i+1},${j}`),map.get(`${i+1},${j+1}`),map.get(`${i},${j+1}`)]);
     }
+  }
+  attachment_edges=maps.map(map=>Array.from({length:resolution+1},(_,i)=>map.get(`${i},0`)));
+  free_boundaries=maps.map(map=>Array.from({length:resolution+1},(_,i)=>map.get(`${i},${resolution-i}`)));
   }
   const reference=vertices.flat(), areas=Array(vertices.length).fill(0), edges=new Map();
   const membranes=triangles.map(({ids,panel},ti)=>{
@@ -54,23 +82,27 @@ export function buildMesh(config, angle, resolution = 4) {
     const di=cot(sub(b,a),sub(d,a)), dj=cot(sub(a,b),sub(d,b));
     bends.push({ ids:[i,j,k,l], K:[cj+dj,ci+di,-ci-cj,-di-dj], factor:3/(t.area+s.area) });
   }
-  // Material landmarks are barycentric samples, not nearest vertices (stable under refinement).
-  const markers=[
-    {name:'spine_origin',panel:0,u:0,v:0}, {name:'left_wing_tip',panel:0,u:1,v:0},
-    {name:'right_wing_tip',panel:1,u:1,v:0}, {name:'ridge_tip',panel:0,u:0,v:1},
+  // Fixed material coordinates; the free-boundary midpoint is sampled by rest arc length.
+  let midpoint=[0.5,0.5];
+  if(geometryType==='butterfly') {
+    const path=free_boundaries[0],lengths=path.slice(1).map((id,i)=>norm(sub(vertices[id],vertices[path[i]])));
+    let remaining=lengths.reduce((a,b)=>a+b,0)/2;
+    for(let i=0;i<lengths.length;i++) {
+      if(remaining<=lengths[i]) {const t=remaining/lengths[i];midpoint=uv[path[i]].map((v,k)=>v*(1-t)+uv[path[i+1]][k]*t);break;}
+      remaining-=lengths[i];
+    }
+  }
+  const [tipU,tipV]=geometryType==='butterfly'?butterflyLowerTip:[1,0];
+  const definitions=[
+    {name:'spine_origin',panel:0,u:0,v:0}, {name:'left_wing_tip',panel:0,u:tipU,v:tipV},
+    {name:'right_wing_tip',panel:1,u:tipU,v:tipV}, {name:'ridge_tip',panel:0,u:0,v:1},
     {name:'left_interior',panel:0,u:1/3,v:1/3}, {name:'right_interior',panel:1,u:1/3,v:1/3},
-    {name:'left_free_midpoint',panel:0,u:0.5,v:0.5}, {name:'right_free_midpoint',panel:1,u:0.5,v:0.5},
-  ].map(marker=>{
-    const {panel,u,v}=marker;
-    let i=Math.min(Math.floor(u*resolution),resolution-1), j=Math.min(Math.floor(v*resolution),resolution-1);
-    if(i+j>=resolution) { if(i>0)i--;else j--; }
-    const du=u*resolution-i,dv=v*resolution-j, map=maps[panel];
-    let ids,weights;
-    if(du+dv<=1+1e-12) {ids=[map.get(`${i},${j}`),map.get(`${i+1},${j}`),map.get(`${i},${j+1}`)];weights=[1-du-dv,du,dv];}
-    else {ids=[map.get(`${i+1},${j}`),map.get(`${i+1},${j+1}`),map.get(`${i},${j+1}`)];weights=[1-dv,du+dv-1,1-du];}
-    return {...marker,ids,weights};
-  });
-  return {resolution, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:[...ridge.values()],maps,markers};
+    {name:'left_free_midpoint',panel:0,u:midpoint[0],v:midpoint[1]}, {name:'right_free_midpoint',panel:1,u:midpoint[0],v:midpoint[1]},
+  ];
+  if(geometryType==='butterfly')definitions.push({name:'left_outer_tip',panel:0,u:butterflyUpperTip[0],v:butterflyUpperTip[1]},{name:'right_outer_tip',panel:1,u:butterflyUpperTip[0],v:butterflyUpperTip[1]});
+  const markers=definitions.map(marker=>locateMarker(marker,uv,triangles));
+  return {resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:[...ridge.values()],maps,markers,uv,attachment_edges,free_boundaries,
+    outline_uv:geometryType==='butterfly'?butterflyOutline.map(p=>p.map(v=>v/100)):[[0,0],[1,0],[0,1]]};
 }
 
 export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
@@ -167,21 +199,21 @@ export function diagnostics(mesh,x) {
 }
 export function makeReport(config,angle,mesh,material,settings,result,computationMs,gravity=[0,0,-9.81]) {
   const reference=sampleMarkers(mesh,mesh.reference),deformed=sampleMarkers(mesh,result.positions);
-  return {schema_version:1,model:'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
+  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:angle,geometry_type:mesh.geometry_type,model:'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
     material:{...material},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
     convergence:{converged:result.converged,reason:result.reason,iterations:result.iterations,residual_N_m2:result.residual_N_m2},
     computation_time_ms:computationMs,diagnostics:diagnostics(mesh,result.positions),
     landmarks:Object.keys(reference).map(name=>({name,reference_m:reference[name],deformed_m:deformed[name],displacement_m:norm(sub(deformed[name],reference[name]))})),
-    mesh:{reference_positions_m:mesh.reference,deformed_positions_m:result.positions,triangles:mesh.triangles,pinned_vertex_ids:mesh.pins,ridge_vertex_ids:mesh.ridge},
-    limitations:['Illustrative uncalibrated parameters; numerical experiment only','No contact, self-collision, or intersection detection','Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
+    mesh:{reference_positions_m:mesh.reference,deformed_positions_m:result.positions,triangles:mesh.triangles,pinned_vertex_ids:mesh.pins,support_vertex_ids:mesh.mounting==='spine_root_support'?mesh.pins:[],ridge_vertex_ids:mesh.ridge,attachment_edges:mesh.attachment_edges,free_boundaries:mesh.free_boundaries,material_coordinates_uv:mesh.uv,outline_uv:mesh.outline_uv,marker_definitions:mesh.markers},
+    limitations:['Illustrative uncalibrated parameters; numerical experiment only','No contact, self-collision, or intersection detection',mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
 }
 export function reportCSV(reports) {
   const columns=['book_angle_deg','landmark','reference_x_m','reference_y_m','reference_z_m','deformed_x_m','deformed_y_m','deformed_z_m','displacement_m',
-    'attachment_length_m','ridge_length_m','crease_angle_deg','mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m','poisson_ratio','mesh_resolution','converged','iterations','residual_N_m2','computation_time_ms','frame','model','gravity_x_m_s2','gravity_y_m_s2','gravity_z_m_s2','solver_settings_json','convergence_reason','illustrative_uncalibrated'];
+    'attachment_length_m','ridge_length_m','crease_angle_deg','mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m','poisson_ratio','mesh_resolution','converged','iterations','residual_N_m2','computation_time_ms','frame','model','gravity_x_m_s2','gravity_y_m_s2','gravity_z_m_s2','solver_settings_json','convergence_reason','illustrative_uncalibrated','geometry_type','outline_uv_json','mounting','wing_opening_angle_deg','support_settings_json'];
   const escape=v=>`"${String(v??'').replaceAll('"','""')}"`;
   const rows=reports.flatMap(r=>r.landmarks.map(p=>[r.book_angle_deg,p.name,...p.reference_m,...p.deformed_m,p.displacement_m,
     r.configuration.geometry.attachment_length_m,r.configuration.geometry.ridge_length_m,r.configuration.geometry.crease_angle_deg,
     r.material.mass_per_area_kg_m2,r.material.bending_stiffness_N_m,r.material.stretching_modulus_N_m,r.material.poisson_ratio,r.mesh_resolution,
-    r.convergence.converged,r.convergence.iterations,r.convergence.residual_N_m2,r.computation_time_ms,r.configuration.frame,r.model,...r.gravity_m_s2,JSON.stringify(r.solver_settings),r.convergence.reason,r.material.illustrative_uncalibrated]));
+    r.convergence.converged,r.convergence.iterations,r.convergence.residual_N_m2,r.computation_time_ms,r.configuration.frame,r.model,...r.gravity_m_s2,JSON.stringify(r.solver_settings),r.convergence.reason,r.material.illustrative_uncalibrated,r.geometry_type,JSON.stringify(r.mesh.outline_uv),r.mounting,r.wing_opening_angle_deg,JSON.stringify(r.configuration.support??{})]));
   return [columns,...rows].map(row=>row.map(escape).join(',')).join('\n')+'\n';
 }

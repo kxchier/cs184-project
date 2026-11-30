@@ -47,3 +47,6 @@ It covers this symmetric triangular V-fold, not every pop-up geometry.
 The tests check fixed edge lengths, page attachments, the flat-open case, and
 invalid inputs. These check the geometry, not agreement with real paper.
 The rigid solver rejects material parameters because it does not use them.
+
+The [butterfly outline](butterfly.md) extends this same rigid mechanism while
+keeping the attachment edges and central crease unchanged.

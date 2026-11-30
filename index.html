@@ -17,6 +17,8 @@
       <div id="status" role="status">Loading 3D viewer…</div>
     </section>
     <aside>
+      <label for="geometry-type">Geometry</label>
+      <select id="geometry-type"><option value="triangle">Triangular V-fold</option><option value="butterfly">Butterfly · raised wings</option></select>
       <label for="model-mode">Model</label>
       <select id="model-mode"><option value="rigid">Rigid geometric baseline</option><option value="flexible">Flexible panels under gravity</option></select>
       <label class="check"><input id="reference-overlay" type="checkbox"> Show rigid reference</label>
@@ -29,20 +31,21 @@
       <input id="exact-angle" type="number" min="0" max="180" step="any" value="90">
       <button id="reset" type="button">Reset camera</button>
       <details><summary>Material & solver settings</summary>
-        <p class="muted">Illustrative, uncalibrated values. Fixed-angle equilibrium, not physical validation.</p>
+        <p class="muted">Illustrative, uncalibrated presets. Switching geometry loads its material defaults. Fixed-angle equilibrium, not physical validation.</p>
         <label for="mass">Mass per area (kg/m²)</label><input id="mass" type="number" min="0" step="any" value="0.08">
         <label for="bending">Bending stiffness (N·m)</label><input id="bending" type="number" min="0" step="any" value="0.00002">
         <label for="stretching">Stretching modulus (N/m)</label><input id="stretching" type="number" min="0.001" step="any" value="100">
-        <label for="resolution">Subdivisions per edge</label><select id="resolution"><option>4</option><option>8</option><option>12</option></select>
+        <label for="resolution">Subdivisions per edge</label><select id="resolution"><option>2</option><option selected>4</option><option>8</option><option>12</option></select>
         <label class="check"><input id="gravity" type="checkbox" checked> Gravity (−z, 9.81 m/s²)</label>
-        <p class="muted">ν = 0.3 · force residual ≤ 0.005 N/m² · limit 6000 iterations. No contact or self-intersection handling.</p>
+        <p class="muted" id="solver-notes">ν = 0.3 · force residual ≤ 0.005 N/m² · limit 6000 iterations. No contact or self-intersection handling.</p>
       </details>
       <button id="export-json" type="button">Export JSON</button>
       <button id="export-csv" type="button">Export CSV</button>
       <h2>The folds</h2>
-      <ul class="legend"><li><i class="left"></i>Left panel O–L–C</li><li><i class="right"></i>Right panel O–C–R</li><li><i class="hinge"></i>Hinges O–L, O–R, O–C</li></ul>
+      <ul class="legend"><li><i class="left"></i>Left wing</li><li><i class="right"></i>Right wing</li><li><i class="hinge"></i><span id="fold-description">Hinges O–L, O–R, O–C</span></li></ul>
       <details><summary>Measurements & model notes</summary>
-      <p>O: spine origin · L/R: wing tips · C: ridge tip<br>IL/IR: panel interiors · FL/FR: free-edge midpoints</p>
+      <label class="check"><input id="show-labels" type="checkbox" checked> Show landmark labels</label>
+      <p>O: spine origin · L/R: triangle attachment tips or butterfly lower tips · C: body crease tip<br>IL/IR: panel interiors · FL/FR: free-edge midpoints<br>BL/BR: butterfly outer tips (butterfly only)</p>
       <h2>Landmarks · metres</h2>
       <table><thead><tr><th>ID</th><th>x</th><th>y</th><th>z</th></tr></thead><tbody id="coordinates"></tbody></table>
       <h2>Reference frame</h2>
