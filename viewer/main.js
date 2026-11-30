@@ -38,8 +38,8 @@ async function start() {
   const butterflyViews = new Map();
   const showcaseTarget = new THREE.Vector3(0, .058, .090).multiplyScalar(size / .1);
   const showcaseOffset = new THREE.Vector3(0, .32, .115).multiplyScalar(size / .1);
-  const butterflyTarget = new THREE.Vector3(0, size * 0.35, size * 0.25);
-  const butterflyOffset = new THREE.Vector3(0, size * 4.8, size * 1.6).sub(butterflyTarget);
+  const butterflyTarget = new THREE.Vector3(0, size * 0.55, size * 0.20);
+  const butterflyOffset = new THREE.Vector3(0, size * 3, size * 0.9);
   let butterflyBounds, butterflyPresetPosition;
   function setModeCamera(position, target) {
     // Clear residual orbit and pan damping before applying a different mode's pose.
@@ -52,7 +52,7 @@ async function start() {
   }
   function fitButterflyCamera() {
     if (!butterflyBounds) {
-      // Fit both supported angles once so angle and solver changes never move the camera.
+      // Fit the opening range once so angle and solver changes never move the camera.
       butterflyBounds = Array.from({ length: 13 }, (_, i) => i * 15).flatMap(angle => {
         const { reference } = buildButterflyMesh(config, angle);
         const wings = Array.from({ length: reference.length / 3 }, (_, i) => reference.slice(3*i, 3*i+3));
@@ -402,7 +402,7 @@ async function start() {
     if (selection.flexible) {
       try {
         selection.material = materialSnapshot();
-        materialValues.textContent = materialFields.map(({ key, unit }) =>
+        materialValues.textContent = 'Rounded coefficients: ' + materialFields.map(({ key, unit }) =>
           `${Number(selection.material[key].toPrecision(7))} ${unit}`).join(' · ');
         if (materialType.value === 'uniform') {
           materialValues.textContent += '. Gravity-on solves may reach the iteration limit, particularly with the refined mesh.';
@@ -431,7 +431,8 @@ async function start() {
             ? `Converged static equilibrium · ${solver.iterations} iterations · residual ${solver.residual_N_m2.toExponential(2)} N/m²`
             : 'Rigid geometric reference · no material simulation';
       butterflyContact.textContent = pending ? 'Preview only · awaiting equilibrium diagnostics' :
-        state.contactStatus + (state.complete && state.confirmed && state.uncertain ? ' · Unresolved contact candidate' : '');
+        (solver.status === 'failed' ? 'Rigid reference: ' : '') + state.contactStatus +
+        (state.complete && state.confirmed && state.uncertain ? ' · Unresolved contact candidate' : '');
       if (!pending && solver.status === 'converged') {
         // A point below a page need not produce a surface-intersection witness.
         const { positions, pages: [page] } = state;
