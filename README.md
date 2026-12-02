@@ -1,8 +1,8 @@
 # V-fold pop-ups
 
 A CS184/284A prototype for comparing rigid V-fold panels with flexible paper
-under gravity. Both use ideal hinges. The material values are examples, not
-measurements from real paper.
+under gravity. The flexible model supports optional elastic crease resistance.
+The material values are illustrative and uncalibrated.
 
 ## Run
 
@@ -19,6 +19,13 @@ Drag to orbit, scroll to zoom. Choose triangular or butterfly geometry, set an e
 optionally show the rigid overlay. Expand material settings to change mass per
 area, bending stiffness, stretching modulus, mesh resolution or gravity.
 The status reports convergence or failure; JSON/CSV export the current result.
+Use the left and right arrow keys to fold by 5° or hold Shift for 1°.
+For Triangle Flexible or Butterfly Flexible (`n=2` only for Butterfly), use `[` and `]`
+to change crease stiffness and `0` to reset it. The comparison shows the
+signed tip-adjacent ridge angles with the crease OFF and ON, plus ON minus OFF.
+Here `n` is the number of subdivisions per mesh edge. Higher Butterfly
+resolutions do not support the crease comparison.
+See the [crease resistance notes](docs/crease-resistance.md) for presets and limitations.
 Measurements and model notes are expandable. Styling uses local Velvelyne;
 [font credits](viewer/fonts/README.md).
 
@@ -49,7 +56,7 @@ Geometry: [baseline config](configs/baseline.json). All coordinates are metres,
 and [research protocol](docs/research.md).
 
 **Still to do:** measure material properties separately and test on new physical prototypes.
-No contact/self-intersection handling, elastic creases or motion fitting.
+No contact or self-intersection handling, crease plasticity, or motion fitting.
 
 The [butterfly geometry notes](docs/butterfly.md) define the outline and folds.
 Run `npm run butterfly-check` for [angle and mesh checks](results/butterfly.md).
