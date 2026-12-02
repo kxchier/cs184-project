@@ -99,3 +99,26 @@ test('iteration-limit results are flagged and exports retain provenance',()=>{
   assert.ok(!JSON.stringify(report).includes('null'));
   for(const bad of [-1,NaN])assert.throws(()=>equilibrium(m,{...defaultMaterial,mass_per_area_kg_m2:bad}));
 });
+
+test('flexible JSON and appended CSV field record each applied Triangle coefficient',()=>{
+  const mesh=buildMesh(config,60,4);
+  const reports=[0,0.0003,0.001].map(stiffness=>{
+    const material=stiffness?{...defaultMaterial,crease_stiffness_N_rad2:stiffness}:defaultMaterial;
+    const result=equilibrium(mesh,material);
+    assert.ok(result.converged);
+    return makeReport(config,60,mesh,material,defaultSolver,result,0);
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(reports)).map(report=>report.material.crease_stiffness_N_rad2),[0,0.0003,0.001]);
+  const [header,...rows]=reportCSV(reports).trimEnd().split('\n');
+  const fields=line=>Array.from(line.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g),match=>match[1]);
+  const columns=fields(header);
+  assert.equal(columns.at(-2),'support_settings_json');
+  assert.equal(columns.at(-1),'crease_stiffness_N_rad2');
+  assert.equal(rows.length,reports.reduce((count,report)=>count+report.landmarks.length,0));
+  rows.forEach((row,i)=>{
+    const values=fields(row),report=reports[Math.floor(i/reports[0].landmarks.length)];
+    assert.equal(values.length,columns.length);
+    assert.equal(values[columns.indexOf('residual_N_m2')],String(report.convergence.residual_N_m2));
+    assert.equal(values.at(-1),String(report.material.crease_stiffness_N_rad2));
+  });
+});

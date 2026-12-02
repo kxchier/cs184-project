@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {dihedralArc,signedAngleDifference} from '../viewer/fold-controls.js';
-import {buildMesh,defaultMaterial,defaultSolver,equilibrium,evaluate,evaluateCrease,measureTipDihedral} from '../viewer/flexible.js';
+import {buildMesh,defaultMaterial,defaultSolver,equilibrium,evaluate,evaluateCrease,measureTipDihedral,makeReport,reportCSV} from '../viewer/flexible.js';
 
 const read=path=>JSON.parse(readFileSync(new URL(path,import.meta.url)));
 const config=read('../configs/butterfly.json');
@@ -49,6 +49,12 @@ test('Butterfly n=2 OFF and ON reproduce all saved converged cases',()=>{
       const expected=saved.records.find(r=>r.subdivisions_per_base_edge===2&&r.book_opening_deg===angle&&r.crease_stiffness_N_rad2===stiffness);
       const result=equilibrium(mesh,{...material,crease_stiffness_N_rad2:stiffness},settings);
       assert.ok(result.converged);
+      const report=makeReport(config,angle,mesh,{...material,crease_stiffness_N_rad2:stiffness},settings,result,0);
+      assert.equal(JSON.parse(JSON.stringify(report)).material.crease_stiffness_N_rad2,stiffness);
+      const [header,...rows]=reportCSV([report]).trimEnd().split('\n');
+      assert.ok(header.endsWith(',"crease_stiffness_N_rad2"'));
+      assert.equal(rows.length,report.landmarks.length);
+      assert.ok(rows.every(row=>row.endsWith(`,"${stiffness}"`)));
       assert.equal(result.reason,expected.solver_status);
       assert.equal(result.iterations,expected.iterations);
       near(result.residual_N_m2,expected.force_residual_N_m2,1e-10);
