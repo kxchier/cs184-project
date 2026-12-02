@@ -374,7 +374,7 @@ async function start() {
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
   document.querySelector('#geometry-type').addEventListener('change',()=>{
     const selected=document.querySelector('#geometry-type').value==='butterfly'?butterflyConfig:config;
-    if(geometrySelector.value==='triangle')resolutionSelector.value=selected.mesh_resolution??4;
+    resolutionSelector.value=selected.mesh_resolution??4;
     const preset={...defaultMaterial,...selected.material_defaults};
     document.querySelector('#mass').value=preset.mass_per_area_kg_m2;
     document.querySelector('#bending').value=preset.bending_stiffness_N_m;
