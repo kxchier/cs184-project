@@ -1,6 +1,6 @@
 # Parallel-fold boxes
 
-Three parallel-fold boxes, after the parallel-fold pop-up card. Each box is a
+Three parallel-fold "open boxes," based on [this image](https://tse4.mm.bing.net/th/id/OIP.5ETM04dRaBPg18qHnY1w9gHaFj?r=0&rs=1&pid=ImgDetMain&o=7&rm=3). Each box is a
 separate paper strip glued on top of the book; the pages stay whole. A strip
 has two faces:
 

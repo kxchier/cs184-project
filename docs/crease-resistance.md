@@ -43,3 +43,11 @@ panel then shows corner-fold openings: box 3 in the arcs, and every box in the
 rows below. See the
 [box crease results](../results/crease-resistance/boxes-cr1/README.md) for the
 gravity-on OFF/ON matrix at n = 2, 4 and 8.
+
+## Box pyramid
+
+Pyramid meshes apply the spring to every segment of the 16 tube folds and the
+two page hinges, with per-segment `rest_rad` from the square 180° pose. Every
+spring is loaded at 60°, 90° and 120°. The comparison panel shows each cube's
+front-corner opening: the top cube in the arcs, all four in the rows. See the
+[pyramid crease results](../results/crease-resistance/pyramid-cr1/README.md).

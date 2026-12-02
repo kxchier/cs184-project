@@ -5,6 +5,7 @@ import { solve, validate } from './model.js';
 import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeReport, reportCSV, measureTipDihedral, measureCornerOpenings, supportsButterflyCrease } from './flexible.js';
 
 import { validateBoxes } from './boxes.js';
+import { validatePyramid } from './pyramid.js';
 import { foldKeyAngle, signedAngleDifference, dihedralArc } from './fold-controls.js';
 
 const viewport = document.querySelector('#viewport');
@@ -23,7 +24,14 @@ async function start() {
   if(!boxesResponse.ok)throw Error('Could not load box configuration');
   const boxesConfig = await boxesResponse.json();
   validateBoxes(boxesConfig);
-  const configs = {triangle:config, butterfly:butterflyConfig, boxes:boxesConfig};
+  const pyramidResponse = await fetch('./configs/pyramid.json');
+  if(!pyramidResponse.ok)throw Error('Could not load box pyramid configuration');
+  const pyramidConfig = await pyramidResponse.json();
+  validatePyramid(pyramidConfig);
+  const configs = {triangle:config, butterfly:butterflyConfig, boxes:boxesConfig, pyramid:pyramidConfig};
+  // Box-like geometries share tabs, fold lines and the corner-opening comparison.
+  const boxLike = type => type==='boxes'||type==='pyramid';
+  const displayName = {triangle:'V-fold', butterfly:'butterfly', boxes:'boxes', pyramid:'pyramid'};
   const g = config.geometry;
   const size = Math.max(g.attachment_length_m, g.ridge_length_m);
   const scene = new THREE.Scene();
@@ -45,7 +53,11 @@ async function start() {
   controls.maxDistance = size * 15;
   function resetCamera() {
     const selected=document.querySelector('#geometry-type').value;
-    if(selected==='boxes') {
+    if(selected==='pyramid') {
+      // From the front, above the spread, as in the reference photograph.
+      camera.position.set(0,-size*1.9,size*1.7);
+      controls.target.set(0,size*0.45,size*0.25);
+    } else if(selected==='boxes') {
       // Above the right page, looking at the box fronts and tops.
       camera.position.set(size*1.6,-size*1.9,size*2.4);
       controls.target.set(0,size*0.6,size*0.3);
@@ -143,6 +155,10 @@ async function start() {
       [`box${i+1}_top_center`,`T${i+1} · box ${i+1} top centre`],
       [`box${i+1}_front_center`,`F${i+1} · box ${i+1} front centre`],
     ]),
+    ...['left','right','top','back'].flatMap((name,i)=>[
+      [`cube${i+1}_front_corner`,`F${i+1} · ${name} cube front corner fold`],
+      [`cube${i+1}_back_corner`,`B${i+1} · ${name} cube back corner fold`],
+    ]),
   ].map(([key, name]) => {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(size * 0.009, 16, 12),
       new THREE.MeshBasicMaterial({ color: '#52616b' }));
@@ -176,7 +192,7 @@ async function start() {
   function applyVisibility() {
     panels.forEach(mesh=>mesh.visible=!butterflyClosed);
     curves.forEach(mesh=>mesh.visible=!butterflyClosed);
-    boxFolds.visible=tabs.visible=!butterflyClosed&&geometrySelector.value==='boxes';
+    boxFolds.visible=tabs.visible=!butterflyClosed&&boxLike(geometrySelector.value);
     overlay.forEach(mesh=>mesh.visible=!butterflyClosed&&document.querySelector('#reference-overlay').checked);
     for(const landmark of landmarks) {
       const target=landmark.marker.position;
@@ -191,15 +207,17 @@ async function start() {
   const creaseControls=document.querySelector('#crease-controls');
   const creaseReadout=document.querySelector('#crease-stiffness');
   const creasePresets=[0,0.00003,0.0001,0.0003,0.001];
-  const creasePreset={triangle:0,butterfly:0,boxes:0};
+  const creasePreset={triangle:0,butterfly:0,boxes:0,pyramid:0};
   const resolutionSelector=document.querySelector('#resolution');
   const butterflyFlexible=()=>geometrySelector.value==='butterfly'&&modelMode.value==='flexible';
   const butterflySupported=()=>supportsButterflyCrease(Number(resolutionSelector.value),butterflyConfig.mounting);
-  const boxesFlexible=()=>geometrySelector.value==='boxes'&&modelMode.value==='flexible';
+  const boxesFlexible=()=>boxLike(geometrySelector.value)&&modelMode.value==='flexible';
   const creaseActive=()=>modelMode.value==='flexible'&&(geometrySelector.value!=='butterfly'||butterflySupported());
-  // Boxes compare every corner-fold opening; the arcs feature box 3, the long top.
+  // Box-like models compare every corner-fold opening. The arcs feature item 3:
+  // box 3 (the long top) or the pyramid's top cube.
   const featuredBox=2;
-  const measureCrease=(mesh,positions)=>mesh.geometry_type==='boxes'?measureCornerOpenings(mesh,positions):measureTipDihedral(mesh,positions);
+  const measureCrease=(mesh,positions)=>mesh.corner_probes?measureCornerOpenings(mesh,positions):measureTipDihedral(mesh,positions);
+  const rowLabel=b=>geometrySelector.value==='pyramid'?['Left cube','Right cube','Top cube','Back cube'][b]:`Box ${b+1}`;
   const featured=value=>Array.isArray(value)?value[featuredBox]:value;
   const boxRows=document.querySelector('#crease-box-values');
   const butterflyCreaseNote=document.querySelector('#butterfly-crease-note');
@@ -218,11 +236,12 @@ async function start() {
     comparisonValues[1].textContent=disabled?'Disabled':format(mainOn);
     comparisonValues[2].textContent=signed(difference(mainOff,mainOn));
     comparisonArcs.forEach((arc,i)=>arc.setAttribute('d',dihedralArc(i===0?mainOff??null:disabled?null:mainOn??null,45+90*i)));
-    const boxes=geometrySelector.value==='boxes';
+    const boxes=['boxes','pyramid'].includes(geometrySelector.value);
     boxRows.hidden=!boxes;
-    if(boxes) boxRows.replaceChildren(...configs.boxes.geometry.boxes.map((_,b)=>{
+    const count=Math.max(Array.isArray(off)?off.length:0,Array.isArray(on)?on.length:0);
+    if(boxes) boxRows.replaceChildren(...Array.from({length:count},(_,b)=>{
       const row=document.createElement('div'),pick=v=>Array.isArray(v)?v[b]:null;
-      row.textContent=`Box ${b+1} · OFF ${format(pick(off))} · ON ${disabled?'Disabled':format(pick(on))} · Δ ${disabled?'—':signed(difference(pick(off),pick(on)))}`;
+      row.textContent=`${rowLabel(b)} · OFF ${format(pick(off))} · ON ${disabled?'Disabled':format(pick(on))} · Δ ${disabled?'—':signed(difference(pick(off),pick(on)))}`;
       return row;
     }));
     comparisonStatus.textContent=message;
@@ -282,12 +301,15 @@ async function start() {
     const stiffness=compare?creasePresets[creasePreset[geometryType]]:0;
     creaseReadout.value=`${stiffness} N/rad²`;
     butterflyCreaseNote.hidden=!butterflyFlexible()&&!boxesFlexible();
-    const boxes=geometryType==='boxes';
-    document.querySelector('#crease-comparison-title').textContent=boxes
-      ?`Box ${featuredBox+1} corner-fold opening · mid-span (rigid = book angle, rest 90°)`:'Tip-adjacent O–C ridge dihedral';
-    comparison.setAttribute('aria-label',boxes?'Box corner-fold openings':'Tip-adjacent ridge dihedral');
+    const boxes=boxLike(geometryType);
+    document.querySelector('#crease-comparison-title').textContent=geometryType==='pyramid'
+      ?'Top cube front-corner opening · mid-height (rigid = rhombus angle, rest 90° at 180°)'
+      :boxes?`Box ${featuredBox+1} corner-fold opening · mid-span (rigid = book angle, rest 90°)`:'Tip-adjacent O–C ridge dihedral';
+    comparison.setAttribute('aria-label',geometryType==='pyramid'?'Cube front-corner openings':boxes?'Box corner-fold openings':'Tip-adjacent ridge dihedral');
     document.querySelector('#crease-controls-label').textContent=boxes?'Fold crease stiffness':'Ridge crease stiffness';
-    if(boxesFlexible()) {
+    if(boxesFlexible()&&geometryType==='pyramid') {
+      butterflyCreaseNote.textContent='Experimental pyramid crease response · springs on every tube fold and both page hinges · rest at the 180° cubes · Uncalibrated numerical model';
+    } else if(boxesFlexible()) {
       butterflyCreaseNote.textContent='Experimental box crease response · springs on back, corner and floor folds · rest at the 90° box · Uncalibrated numerical model';
     } else if(butterflyFlexible()) {
       butterflyCreaseNote.textContent=compare
@@ -302,12 +324,14 @@ async function start() {
       const resolution=Number(resolutionSelector.value);
       const activeConfig=configs[geometryType];
       const activeGeometry=activeConfig.geometry;
-      document.querySelector('#legend-left').textContent=geometryType==='boxes'?'Box tops':'Left wing';
-      document.querySelector('#legend-right').textContent=geometryType==='boxes'?'Box fronts':'Right wing';
-      document.querySelector('#fold-description').textContent=geometryType==='boxes'?'Parallel folds · page attachments & box corners':geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
+      document.querySelector('#legend-left').textContent=geometryType==='pyramid'?'Cube faces A':geometryType==='boxes'?'Box tops':'Left wing';
+      document.querySelector('#legend-right').textContent=geometryType==='pyramid'?'Cube faces B':geometryType==='boxes'?'Box fronts':'Right wing';
+      document.querySelector('#fold-description').textContent=geometryType==='pyramid'?'Tube folds · page hinges under the outer front faces':geometryType==='boxes'?'Parallel folds · page attachments & box corners':geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
       const solverSettings={...defaultSolver,...activeConfig.solver_settings};
       document.querySelector('#solver-notes').textContent=`ν = 0.3 · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. No contact or self-intersection handling.`;
-      document.querySelector('#geometry').textContent=geometryType==='boxes'
+      document.querySelector('#geometry').textContent=geometryType==='pyramid'
+        ?`Cubes: s = ${activeGeometry.side_m} m · H = ${activeGeometry.height_m} m · page hinges at 45° to the spine`
+        :geometryType==='boxes'
         ?activeGeometry.boxes.map((box,i)=>`Box ${i+1}: w = ${box.width_m} m · H = ${box.height_m} m · D = ${box.depth_m} m`).join(' · ')
         :`a = ${activeGeometry.attachment_length_m} m · h = ${activeGeometry.ridge_length_m} m · β = ${activeGeometry.crease_angle_deg}°`;
       const mesh=buildMesh(activeConfig,angle,resolution,geometryType);
@@ -364,14 +388,14 @@ async function start() {
       if(token!==generation)return;
       currentReport=makeReport(activeConfig,angle,mesh,activeMaterial,solverSettings,result,computationMs,gravity);
       if(!flexible) {
-        currentReport.model=mesh.mounting==='parallel_fold'?'rigid_parallel_fold':mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
+        currentReport.model=mesh.mounting==='box_pyramid'?'rigid_box_pyramid':mesh.mounting==='parallel_fold'?'rigid_parallel_fold':mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
         currentReport.convergence={converged:null,reason:'not_applicable_prescribed_geometry',iterations:0,residual_N_m2:null};
-        solverStatus.textContent=butterflyClosed?`Closed book · ${geometryType==='boxes'?'boxes':'butterfly'} concealed (display only)`:mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
+        solverStatus.textContent=butterflyClosed?`Closed book · ${displayName[geometryType]} concealed (display only)`:mesh.mounting==='box_pyramid'?'Box pyramid · rigid faces follow the prism linkage (square cubes at 180°)':mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
       } else {
         solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
       }
       if(creaseOn)solverStatus.textContent='Crease ON: '+solverStatus.textContent;
-      if(butterflyClosed&&flexible)solverStatus.textContent=`Closed-book display · ${geometryType==='boxes'?'boxes':'butterfly'} concealed. `+solverStatus.textContent;
+      if(butterflyClosed&&flexible)solverStatus.textContent=`Closed-book display · ${displayName[geometryType]} concealed. `+solverStatus.textContent;
       solverStatus.classList.toggle('unconverged',flexible&&!result.converged);
       exports.forEach(button=>button.disabled=false);
       if(compare) {
@@ -428,14 +452,18 @@ async function start() {
     }
   }
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
+  let previousGeometry=geometrySelector.value;
   document.querySelector('#geometry-type').addEventListener('change',()=>{
     const selected=configs[document.querySelector('#geometry-type').value];
+    // The pyramid opens at 180°, its designed shape; leaving it returns to 90°.
+    const opening=selected.default_opening_deg??(configs[previousGeometry].default_opening_deg!==undefined?90:Number(exact.value));
+    previousGeometry=geometrySelector.value;
     resolutionSelector.value=selected.mesh_resolution??4;
     const preset={...defaultMaterial,...selected.material_defaults};
     document.querySelector('#mass').value=preset.mass_per_area_kg_m2;
     document.querySelector('#bending').value=preset.bending_stiffness_N_m;
     document.querySelector('#stretching').value=preset.stretching_modulus_N_m;
-    update(Number(exact.value));resetCamera();
+    update(opening);resetCamera();
   });
   document.querySelector('#reference-overlay').addEventListener('change',()=>applyVisibility());
   function download(format) {

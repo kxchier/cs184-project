@@ -110,8 +110,9 @@ test('comparison renders each angle independently and gates the difference',()=>
   const document={createElement:()=>({})};
   const configs={boxes:{geometry:{boxes:[{},{},{}]}}};
   const featured=value=>Array.isArray(value)?value[2]:value;
+  const rowLabel=b=>geometrySelector.value==='pyramid'?['Left cube','Right cube','Top cube','Back cube'][b]:`Box ${b+1}`;
   const render=runInNewContext(source.slice(start,end)+'showComparison',
-    {comparisonValues,comparisonStatus,comparisonArcs,dihedralArc,signedAngleDifference,geometrySelector,boxRows,document,configs,featured});
+    {comparisonValues,comparisonStatus,comparisonArcs,dihedralArc,signedAngleDifference,geometrySelector,boxRows,document,configs,featured,rowLabel});
   const off=-139.45*Math.PI/180,on=-139.34*Math.PI/180;
   const values=()=>comparisonValues.map(value=>value.textContent);
   render('Crease ON: Converged · Crease OFF: Solving',null,on);
@@ -140,4 +141,8 @@ test('comparison renders each angle independently and gates the difference',()=>
   assert.deepEqual(rows,['Box 1 · OFF 89.09° · ON 89.16° · Δ +0.07°','Box 2 · OFF 84.62° · ON 85.31° · Δ +0.69°','Box 3 · OFF 83.37° · ON 84.33° · Δ +0.96°']);
   render('Boxes OFF only',[89.09,84.62,83.37].map(deg));
   assert.deepEqual(rows[2],'Box 3 · OFF 83.37° · ON — · Δ —');
+  geometrySelector.value='pyramid';
+  render('Pyramid',[59.98,59.98,59.86].map(deg),[60.04,60.04,60.14].map(deg));
+  assert.deepEqual(values(),['59.86°','60.14°','+0.28°']);
+  assert.deepEqual(rows,['Left cube · OFF 59.98° · ON 60.04° · Δ +0.06°','Right cube · OFF 59.98° · ON 60.04° · Δ +0.06°','Top cube · OFF 59.86° · ON 60.14° · Δ +0.28°']);
 });
