@@ -104,8 +104,14 @@ test('comparison renders each angle independently and gates the difference',()=>
   const comparisonValues=[{},{},{}], comparisonStatus={};
   const paths=[];
   const comparisonArcs=[0,1].map(i=>({setAttribute:(_name,path)=>{paths[i]=path;}}));
+  // Box rows render only for the boxes geometry; the arcs feature box 3.
+  const geometrySelector={value:'triangle'}, rows=[];
+  const boxRows={replaceChildren:(...children)=>{rows.splice(0,rows.length,...children.map(c=>c.textContent));}};
+  const document={createElement:()=>({})};
+  const configs={boxes:{geometry:{boxes:[{},{},{}]}}};
+  const featured=value=>Array.isArray(value)?value[2]:value;
   const render=runInNewContext(source.slice(start,end)+'showComparison',
-    {comparisonValues,comparisonStatus,comparisonArcs,dihedralArc,signedAngleDifference});
+    {comparisonValues,comparisonStatus,comparisonArcs,dihedralArc,signedAngleDifference,geometrySelector,boxRows,document,configs,featured});
   const off=-139.45*Math.PI/180,on=-139.34*Math.PI/180;
   const values=()=>comparisonValues.map(value=>value.textContent);
   render('Crease ON: Converged · Crease OFF: Solving',null,on);
@@ -124,4 +130,14 @@ test('comparison renders each angle independently and gates the difference',()=>
   render('Pending');
   assert.deepEqual(values(),['—','—','—']);
   assert.deepEqual(paths,['','']);
+  assert.equal(boxRows.hidden,true);
+  geometrySelector.value='boxes';
+  const deg=d=>d*Math.PI/180;
+  render('Boxes',[89.09,84.62,83.37].map(deg),[89.16,85.31,84.33].map(deg));
+  assert.deepEqual(values(),['83.37°','84.33°','+0.96°']);
+  assert.deepEqual(paths,[dihedralArc(deg(83.37),45),dihedralArc(deg(84.33),135)]);
+  assert.equal(boxRows.hidden,false);
+  assert.deepEqual(rows,['Box 1 · OFF 89.09° · ON 89.16° · Δ +0.07°','Box 2 · OFF 84.62° · ON 85.31° · Δ +0.69°','Box 3 · OFF 83.37° · ON 84.33° · Δ +0.96°']);
+  render('Boxes OFF only',[89.09,84.62,83.37].map(deg));
+  assert.deepEqual(rows[2],'Box 3 · OFF 83.37° · ON — · Δ —');
 });

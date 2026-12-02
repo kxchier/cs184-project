@@ -32,3 +32,14 @@ the wrapped angle are outside the differentiable objective. An invalid trial
 has infinite energy and is rejected by the existing line search. An invalid
 initial configuration raises an explicit error. The spring is illustrative.
 The model has no physical calibration, crease plasticity, or contact response.
+
+## Parallel-fold boxes
+
+Box meshes apply the same spring to every segment of each box's back,
+corner and floor folds. Each segment carries its own rest angle (`rest_rad`)
+from the rigid 90° box, instead of the shared `restDihedral`. In Boxes
+Flexible, the same `[`/`]`/`0` keys work at every resolution. The comparison
+panel then shows corner-fold openings: box 3 in the arcs, and every box in the
+rows below. See the
+[box crease results](../results/crease-resistance/boxes-cr1/README.md) for the
+gravity-on OFF/ON matrix at n = 2, 4 and 8.

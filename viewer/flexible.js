@@ -1,6 +1,7 @@
 // SI units. Isometric quadratic bending + StVK membrane; docs/flexible-model.md.
 import { solve } from './model.js';
 import { butterflyTopology, butterflyOutline, butterflyLowerTip, butterflyUpperTip, locateMarker } from './butterfly.js';
+import { boxTopology } from './boxes.js';
 export const defaultMaterial = { mass_per_area_kg_m2: 0.08, bending_stiffness_N_m: 0.00002,
   stretching_modulus_N_m: 100, poisson_ratio: 0.3, illustrative_uncalibrated: true };
 export const defaultSolver = { max_iterations: 6000, residual_tolerance_N_m2: 0.005,
@@ -16,9 +17,14 @@ const cot = (a,b) => dot(a,b)/norm(cross(a,b));
 export function supportsButterflyCrease(resolution,mounting) {
   return resolution===2&&mounting==='spine_root_support';
 }
+// Crease springs: the O–C ridge of the triangle and the n=2 butterfly, and the
+// three parallel folds of every box.
+const creaseApplies=mesh=>mesh.geometry_type==='triangle'||mesh.geometry_type==='boxes'||
+  (mesh.geometry_type==='butterfly'&&supportsButterflyCrease(mesh.resolution,mesh.mounting));
 
 export function buildMesh(config, angle, resolution = 4, geometryType = 'triangle') {
   if (!Number.isInteger(resolution) || resolution < 2 || resolution > 24) throw Error('Resolution must be an integer from 2 to 24');
+  if(geometryType==='boxes')return buildBoxMesh(config,angle,resolution);
   const p = solve(config, angle).landmarks_m;
   if(!['triangle','butterfly'].includes(geometryType))throw Error('Unknown geometry type');
   const mounting=geometryType==='butterfly'?(config.mounting??'spine'):'raised_vfold';
@@ -72,27 +78,7 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
   attachment_edges=maps.map(map=>Array.from({length:resolution+1},(_,i)=>map.get(`${i},0`)));
   free_boundaries=maps.map(map=>Array.from({length:resolution+1},(_,i)=>map.get(`${i},${resolution-i}`)));
   }
-  const reference=vertices.flat(), areas=Array(vertices.length).fill(0), edges=new Map();
-  const membranes=triangles.map(({ids,panel},ti)=>{
-    const [a,b,c]=ids.map(i=>vertices[i]), e1=sub(b,a),e2=sub(c,a);
-    const l=norm(e1),u=dot(e1,e2)/l,v=norm(cross(e1,e2))/l, area=l*v/2;
-    ids.forEach(id=>areas[id]+=area/3);
-    for(let k=0;k<3;k++) {
-      const i=ids[k],j=ids[(k+1)%3], opp=ids[(k+2)%3], key=[Math.min(i,j),Math.max(i,j)].join(',');
-      if(!edges.has(key)) edges.set(key,[]);
-      edges.get(key).push({i,j,opp,panel,ti,area});
-    }
-    return { ids, area, inv:[1/l,-u/(l*v),0,1/v] };
-  });
-  const bends=[];
-  for(const adjacent of edges.values()) {
-    if(adjacent.length!==2 || adjacent[0].panel!==adjacent[1].panel) continue;
-    const [t,s]=adjacent, i=t.i,j=t.j,k=t.opp,l=s.opp;
-    const [a,b,c,d]=[i,j,k,l].map(id=>vertices[id]);
-    const ci=cot(sub(b,a),sub(c,a)), cj=cot(sub(a,b),sub(c,b));
-    const di=cot(sub(b,a),sub(d,a)), dj=cot(sub(a,b),sub(d,b));
-    bends.push({ ids:[i,j,k,l], K:[cj+dj,ci+di,-ci-cj,-di-dj], factor:3/(t.area+s.area) });
-  }
+  const {reference,areas,edges,membranes,bends}=elasticTerms(vertices,triangles);
   // Fixed material coordinates; the free-boundary midpoint is sampled by rest arc length.
   let midpoint=[0.5,0.5];
   if(geometryType==='butterfly') {
@@ -133,6 +119,55 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
     outline_uv:geometryType==='butterfly'?butterflyOutline.map(p=>p.map(v=>v/100)):[[0,0],[1,0],[0,1]]};
 }
 
+
+// Rest metrics come from the prescribed rigid configuration at this angle.
+function buildBoxMesh(config, angle, resolution) {
+  if(resolution%2!==0)throw Error('Box meshes need an even resolution');
+  const topology=boxTopology(config,angle,resolution);
+  const {reference,areas,edges,membranes,bends}=elasticTerms(topology.vertices,topology.triangles);
+  // One spring per fold segment, on the back fold (tab|top), corner fold
+  // (top|front) and floor fold (front|tab). Each rest angle is that segment's
+  // dihedral in the rigid 90° box, where the strip is creased as designed.
+  const rest=boxTopology(config,90,resolution).vertices;
+  const creases=topology.corner_edges.flatMap((corner,box)=>[
+    ['back',topology.attachment_edges[2*box],[2,0]],['corner',corner,[0,1]],['floor',topology.attachment_edges[2*box+1],[1,2]],
+  ].flatMap(([fold,line,[left,right]])=>line.slice(1).map((b,t)=>{
+    const a=line[t],adjacent=edges.get([Math.min(a,b),Math.max(a,b)].join(','));
+    const ids=[a,b,adjacent.find(f=>f.panel===left).opp,adjacent.find(f=>f.panel===right).opp];
+    const rest_rad=dihedral(...ids.map(id=>rest[id]))?.angle;
+    if(!Number.isFinite(rest_rad))throw Error('Invalid box crease reference');
+    return {ids,length_m:norm(sub(topology.vertices[b],topology.vertices[a])),rest_rad,box,fold};
+  })));
+  return {resolution,mounting:'parallel_fold',geometry_type:'boxes',reference,triangles:topology.triangles,membranes,bends,areas,creases,corner_probes:topology.corner_probes,
+    pins:topology.pins,ridge:[],maps:[],markers:topology.markers,uv:[],attachment_edges:topology.attachment_edges,
+    free_boundaries:[],corner_edges:topology.corner_edges,tab_edges:topology.tab_edges,outline_uv:[]};
+}
+
+function elasticTerms(vertices, triangles) {
+  const reference=vertices.flat(), areas=Array(vertices.length).fill(0), edges=new Map();
+  const membranes=triangles.map(({ids,panel},ti)=>{
+    const [a,b,c]=ids.map(i=>vertices[i]), e1=sub(b,a),e2=sub(c,a);
+    const l=norm(e1),u=dot(e1,e2)/l,v=norm(cross(e1,e2))/l, area=l*v/2;
+    ids.forEach(id=>areas[id]+=area/3);
+    for(let k=0;k<3;k++) {
+      const i=ids[k],j=ids[(k+1)%3], opp=ids[(k+2)%3], key=[Math.min(i,j),Math.max(i,j)].join(',');
+      if(!edges.has(key)) edges.set(key,[]);
+      edges.get(key).push({i,j,opp,panel,ti,area});
+    }
+    return { ids, area, inv:[1/l,-u/(l*v),0,1/v] };
+  });
+  const bends=[];
+  for(const adjacent of edges.values()) {
+    if(adjacent.length!==2 || adjacent[0].panel!==adjacent[1].panel) continue;
+    const [t,s]=adjacent, i=t.i,j=t.j,k=t.opp,l=s.opp;
+    const [a,b,c,d]=[i,j,k,l].map(id=>vertices[id]);
+    const ci=cot(sub(b,a),sub(c,a)), cj=cot(sub(a,b),sub(c,b));
+    const di=cot(sub(b,a),sub(d,a)), dj=cot(sub(a,b),sub(d,b));
+    bends.push({ ids:[i,j,k,l], K:[cj+dj,ci+di,-ci-cj,-di-dj], factor:3/(t.area+s.area) });
+  }
+  return {reference,areas,edges,membranes,bends};
+}
+
 // Left face traverses the ridge C to O, right face traverses it O to C.
 function dihedral(a,b,c,d) {
   const e=sub(b,a), u=sub(c,a), v=sub(d,a);
@@ -148,6 +183,16 @@ function dihedral(a,b,c,d) {
   const axis=cross(left,right), sin=dot(edge,axis), cos=dot(left,right);
   const angle=Math.atan2(sin,cos);
   return {angle,e,u,v,le,ll,lr,edge,left,right,axis,sin,cos};
+}
+
+// Box corner-fold openings in radians, one per box: the angle at the mid-span
+// corner vertex between its neighbours one row into the top and the front.
+// It equals the book angle in the rigid linkage (results/crease-resistance/boxes-cr1).
+export function measureCornerOpenings(mesh, positions) {
+  return mesh.corner_probes?.map(([p,c,q])=>{
+    const u=sub(point(positions,p),point(positions,c)),v=sub(point(positions,q),point(positions,c));
+    return Math.atan2(norm(cross(u,v)),dot(u,v));
+  }) ?? null;
 }
 
 // Measure the tip-adjacent O–C hinge with the same orientation as the spring.
@@ -167,11 +212,12 @@ export function evaluateCrease(mesh,x,k) {
   const gradient=Array(x.length).fill(0), hinges=[];
   let energy=0;
   if(k===0) return {energy,gradient,hinges};
-  if(!mesh.creases?.length || !Number.isFinite(mesh.restDihedral)) throw Error('Invalid crease reference');
-  for(const {ids,length_m:length} of mesh.creases) {
+  // Box creases carry their own rest angle; the V-fold ridges share one.
+  if(!mesh.creases?.length || !mesh.creases.every(c=>Number.isFinite(c.rest_rad??mesh.restDihedral))) throw Error('Invalid crease reference');
+  for(const {ids,length_m:length,rest_rad:rest=mesh.restDihedral} of mesh.creases) {
     const h=dihedral(...ids.map(id=>point(x,id)));
     if(!h) return {energy:Infinity,gradient:null,hinges:[]};
-    const difference=h.angle-mesh.restDihedral;
+    const difference=h.angle-rest;
     const delta=Math.atan2(Math.sin(difference),Math.cos(difference));
     // Squared wrapped displacement has no unique derivative at ±π.
     if(Math.PI-Math.abs(delta)<=32*Number.EPSILON) return {energy:Infinity,gradient:null,hinges:[]};
@@ -232,7 +278,7 @@ export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
     const mass=area*material.mass_per_area_kg_m2;
     for(let k=0;k<3;k++) {energy-=mass*gravity[k]*x[i*3+k];gradient[i*3+k]-=mass*gravity[k];}
   });
-  const k=mesh.geometry_type==='butterfly'&&!supportsButterflyCrease(mesh.resolution,mesh.mounting)?0:creaseStiffness(material);
+  const k=creaseApplies(mesh)?creaseStiffness(material):0;
   if(k!==0) {
     const crease=evaluateCrease(mesh,x,k);
     if(!Number.isFinite(crease.energy)) return {energy:Infinity,gradient:null};
@@ -307,14 +353,14 @@ export function diagnostics(mesh,x) {
 }
 export function makeReport(config,angle,mesh,material,settings,result,computationMs,gravity=[0,0,-9.81]) {
   const reference=sampleMarkers(mesh,mesh.reference),deformed=sampleMarkers(mesh,result.positions);
-  const stiffness=mesh.geometry_type==='butterfly'&&!supportsButterflyCrease(mesh.resolution,mesh.mounting)?0:creaseStiffness(material);
-  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:angle,geometry_type:mesh.geometry_type,model:'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
+  const stiffness=creaseApplies(mesh)?creaseStiffness(material):0;
+  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:mesh.mounting==='parallel_fold'?null:angle,geometry_type:mesh.geometry_type,model:'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
     material:{...material,crease_stiffness_N_rad2:stiffness},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
     convergence:{converged:result.converged,reason:result.reason,iterations:result.iterations,residual_N_m2:result.residual_N_m2},
     computation_time_ms:computationMs,diagnostics:diagnostics(mesh,result.positions),
     landmarks:Object.keys(reference).map(name=>({name,reference_m:reference[name],deformed_m:deformed[name],displacement_m:norm(sub(deformed[name],reference[name]))})),
-    mesh:{reference_positions_m:mesh.reference,deformed_positions_m:result.positions,triangles:mesh.triangles,pinned_vertex_ids:mesh.pins,support_vertex_ids:mesh.mounting==='spine_root_support'?mesh.pins:[],ridge_vertex_ids:mesh.ridge,attachment_edges:mesh.attachment_edges,free_boundaries:mesh.free_boundaries,material_coordinates_uv:mesh.uv,outline_uv:mesh.outline_uv,marker_definitions:mesh.markers},
-    limitations:['Illustrative uncalibrated parameters; numerical experiment only','No contact, self-collision, or intersection detection',mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
+    mesh:{reference_positions_m:mesh.reference,deformed_positions_m:result.positions,triangles:mesh.triangles,pinned_vertex_ids:mesh.pins,support_vertex_ids:mesh.mounting==='spine_root_support'?mesh.pins:[],corner_fold_vertex_ids:mesh.corner_edges??[],glue_tab_vertex_ids:mesh.tab_edges??[],ridge_vertex_ids:mesh.ridge,attachment_edges:mesh.attachment_edges,free_boundaries:mesh.free_boundaries,material_coordinates_uv:mesh.uv,outline_uv:mesh.outline_uv,marker_definitions:mesh.markers},
+    limitations:['Illustrative uncalibrated parameters; numerical experiment only','No contact, self-collision, or intersection detection',mesh.mounting==='parallel_fold'?'Local equilibrium from the rigid parallel-fold initialization; no global minimum guarantee':mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
 }
 export function reportCSV(reports) {
   const columns=['book_angle_deg','landmark','reference_x_m','reference_y_m','reference_z_m','deformed_x_m','deformed_y_m','deformed_z_m','displacement_m',

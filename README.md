@@ -15,14 +15,15 @@ npm start
 ```
 
 Open [localhost:8000](http://127.0.0.1:8000); stop with Ctrl+C.
-Drag to orbit, scroll to zoom. Choose triangular or butterfly geometry, set an exact angle, select rigid/flexible, and
+Drag to orbit, scroll to zoom. Choose triangular, butterfly or parallel-fold box geometry, set an exact angle, select rigid/flexible, and
 optionally show the rigid overlay. Expand material settings to change mass per
 area, bending stiffness, stretching modulus, mesh resolution or gravity.
 The status reports convergence or failure; JSON/CSV export the current result.
 Use the left and right arrow keys to fold by 5° or hold Shift for 1°.
-For Triangle Flexible or Butterfly Flexible (`n=2` only for Butterfly), use `[` and `]`
-to change crease stiffness and `0` to reset it. The comparison shows the
-signed tip-adjacent ridge angles with the crease OFF and ON, plus ON minus OFF.
+For Triangle Flexible, Butterfly Flexible (`n=2` only for Butterfly) or Boxes Flexible,
+use `[` and `]` to change crease stiffness and `0` to reset it. The comparison shows the
+signed tip-adjacent ridge angles (box corner-fold openings for Boxes) with the
+crease OFF and ON, plus ON minus OFF.
 Here `n` is the number of subdivisions per mesh edge. Higher Butterfly
 resolutions do not support the crease comparison.
 See the [crease resistance notes](docs/crease-resistance.md) for presets and limitations.
@@ -65,3 +66,7 @@ Its default n=2 mesh keeps the preview manageable; n=4 is also available.
 Support angles are prescribed, not a calibrated model of mounting tabs.
 Selecting butterfly loads a stiffer, uncalibrated paper preset (D=0.0005 N·m);
 all material values remain editable.
+
+The [parallel-fold box notes](docs/boxes.md) describe three boxes with different
+widths and heights. Each box is a separate strip glued on top of the whole pages.
+The boxes are rectangular at 90° and fold flat as the book closes or lies flat.
