@@ -3,7 +3,15 @@
 Set `crease_stiffness_N_rad2` on the flexible solver's material object to
 enable rotational springs on the welded O–C ridge. The parameter is stiffness
 per reference length in J/(m·rad²), or N/rad². Missing or zero stiffness skips
-the crease term. The viewer has no crease control.
+the crease term.
+
+In Triangle Flexible or Butterfly Flexible (`n=2` only for Butterfly), press `[` or `]`
+to step through 0, 0.00003, 0.0001, 0.0003, and 0.001 N/rad².
+Press `0` to reset. Use the arrow keys to fold by 5° or hold Shift for 1°.
+The comparison reports signed tip-adjacent ridge angles for crease OFF and
+ON and their difference (ON minus OFF). Here `n` denotes subdivisions per
+mesh edge. Higher Butterfly resolutions do not support crease comparison,
+and observed responses are specific to the tested mesh and mounting.
 
 Each segment contributes ½ k L₀ Δφ² joules, where L₀ is its reference length
 and Δφ is the shortest signed angular displacement from the rigid 90°-opening
