@@ -49,7 +49,7 @@ Geometry: [baseline config](configs/baseline.json). All coordinates are metres,
 and [research protocol](docs/research.md).
 
 **Still to do:** measure material properties separately and test on new physical prototypes.
-No contact/self-intersection handling, elastic creases or motion fitting.
+Flexible panels use frictionless contact against the page planes. Panel self-contact remains unchecked.
 
 The [butterfly geometry notes](docs/butterfly.md) define the outline and folds.
 Run `npm run butterfly-check` for [angle and mesh checks](results/butterfly.md).

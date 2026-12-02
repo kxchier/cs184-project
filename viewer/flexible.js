@@ -129,7 +129,7 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
     }
     creaseReference={creases,restDihedral};
   }
-  return {...creaseReference,resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:ridgeIds,maps,markers,uv,attachment_edges,free_boundaries,
+  return {...creaseReference,openingAngle:angle,resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:ridgeIds,maps,markers,uv,attachment_edges,free_boundaries,
     outline_uv:geometryType==='butterfly'?butterflyOutline.map(p=>p.map(v=>v/100)):[[0,0],[1,0],[0,1]]};
 }
 
@@ -253,13 +253,36 @@ function validateSettings(material,settings,gravity) {
   if(gravity.length!==3||!gravity.every(Number.isFinite)) throw Error('Invalid gravity vector');
 }
 
+// The intersection of the two interior page half-spaces is convex, so
+// constraining every vertex also keeps each whole triangle above the pages.
+function constrainToPages(x, z, sine, cosine) {
+  const lateral = Math.abs(x);
+  if (z>=0 && sine*z >= cosine*lateral) return [x,z];
+  const alongPage = Math.max(0,sine*lateral+cosine*z);
+  return [Math.sign(x)*sine*alongPage,cosine*alongPage];
+}
+
 export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, gravity=[0,0,-9.81]) {
   validateSettings(material,settings,gravity);
   const pinned=new Set(mesh.pins), history=[]; let x=[...mesh.reference], current=evaluate(mesh,x,material,gravity);
   if(current.gradient===null) throw Error('Invalid initial crease configuration');
-  const project=g=>g.map((v,k)=>pinned.has(Math.floor(k/3))?0:v);
+  const half=mesh.openingAngle*Math.PI/360;
+  const sine=Math.sin(half),cosine=mesh.openingAngle===180?0:Math.cos(half);
+  const gradientStep=1/material.stretching_modulus_N_m;
+  const project=(g,positions)=>{
+    const gradient=g.map((v,k)=>pinned.has(Math.floor(k/3))?0:v);
+    for(let i=0;i<positions.length;i+=3) {
+      if(pinned.has(i/3)) continue;
+      const x=positions[i]-gradientStep*g[i],z=positions[i+2]-gradientStep*g[i+2];
+      if(z>=0 && sine*z>=cosine*Math.abs(x)) continue;
+      const [px,pz]=constrainToPages(x,z,sine,cosine);
+      gradient[i]=(positions[i]-px)/gradientStep;
+      gradient[i+2]=(positions[i+2]-pz)/gradientStep;
+    }
+    return gradient;
+  };
   const residual=g=>Math.max(...mesh.areas.map((area,i)=>pinned.has(i)?0:Math.hypot(...g.slice(i*3,i*3+3))/area));
-  let grad=project(current.gradient),iteration=0, reason='iteration_limit';
+  let grad=project(current.gradient,x),iteration=0, reason='iteration_limit';
   for(;iteration<settings.max_iterations;iteration++) {
     const res=residual(grad);
     if(res<=settings.residual_tolerance_N_m2) {reason='force_residual';break;}
@@ -269,16 +292,34 @@ export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, g
     let direction=q.map(v=>v*scale);
     for(let i=0;i<history.length;i++) {const h=history[i],b=h.rho*dot(h.y,direction);direction=direction.map((v,k)=>v+h.s[k]*(alphas[i]-b));}
     direction=direction.map(v=>-v);
-    let slope=dot(grad,direction);
-    if(slope>=0) {history.length=0;direction=grad.map(v=>-v/material.stretching_modulus_N_m);slope=dot(grad,direction);}
-    let step=1,next,trial,accepted=false;
-    for(let ls=0;ls<settings.max_line_search;ls++) {
-      trial=x.map((v,k)=>v+step*direction[k]); next=evaluate(mesh,trial,material,gravity);
-      if(Number.isFinite(next.energy) && next.energy<=current.energy+settings.armijo*step*slope) {accepted=true;break;}
-      step*=0.5;
+    let slope=dot(current.gradient,direction);
+    if(slope>=0) {history.length=0;direction=grad.map(v=>-v/material.stretching_modulus_N_m);slope=dot(current.gradient,direction);}
+    let next,trial,accepted=false;
+    for(let attempt=0;attempt<2&&!accepted;attempt++) {
+      let step=1;
+      for(let ls=0;ls<settings.max_line_search;ls++) {
+        trial=x.map((v,k)=>v+step*direction[k]);
+        let clipped=false;
+        for(let i=0;i<trial.length;i+=3) {
+          if(pinned.has(i/3)||(trial[i+2]>=0 && sine*trial[i+2]>=cosine*Math.abs(trial[i]))) continue;
+          [trial[i],trial[i+2]]=constrainToPages(trial[i],trial[i+2],sine,cosine);
+          clipped=true;
+        }
+        const descent=clipped?dot(current.gradient,sub(trial,x)):step*slope;
+        if(descent<0) {
+          next=evaluate(mesh,trial,material,gravity);
+          if(Number.isFinite(next.energy)&&next.energy<=current.energy+settings.armijo*descent) {accepted=true;break;}
+        }
+        step*=0.5;
+      }
+      if(!accepted) {
+        history.length=0;
+        direction=grad.map(v=>-v*gradientStep);
+        slope=dot(current.gradient,direction);
+      }
     }
     if(!accepted) {reason='line_search_failed';break;}
-    const nextGrad=project(next.gradient),s=sub(trial,x),y=sub(nextGrad,grad),sy=dot(s,y);
+    const nextGrad=project(next.gradient,trial),s=sub(trial,x),y=sub(nextGrad,grad),sy=dot(s,y);
     if(sy>1e-20) {history.push({s,y,rho:1/sy});if(history.length>settings.lbfgs_history) history.shift();}
     x=trial;grad=nextGrad;current=next;
     if(iteration%25===0) yield {iteration:iteration+1,residual_N_m2:residual(grad)};

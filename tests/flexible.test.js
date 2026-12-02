@@ -79,11 +79,23 @@ test('stiffness increase approaches the rigid reference in the 90° check',()=>{
   assert.ok(previous<1e-5);
 });
 
-test('refinement is close in the stiffer 90° case, but sensitive in soft 150° case',()=>{
-  for(const [angle,D,substantial] of [[90,2e-5,false],[150,2e-6,true]]) {
-    const values=[4,8].map(n=>{const m=buildMesh(config,angle,n),r=equilibrium(m,{...defaultMaterial,bending_stiffness_N_m:D});assert.ok(r.converged);return diagnostics(m,r.positions).rms_displacement_m;});
-    const relative=Math.abs(values[1]/values[0]-1);
-    if(substantial)assert.ok(relative>0.25);else assert.ok(relative<0.10);
+test('refinement is close in the stiffer 90° case',()=>{
+  const values=[4,8].map(n=>{const m=buildMesh(config,90,n),r=equilibrium(m);assert.ok(r.converged);return diagnostics(m,r.positions).rms_displacement_m;});
+  assert.ok(Math.abs(values[1]/values[0]-1)<0.10);
+});
+
+test('soft panels settle against the pages without crossing them at wide openings',()=>{
+  for(const angle of [150,175,180]) {
+    const mesh=buildMesh(config,angle,8);
+    const result=equilibrium(mesh,{...defaultMaterial,bending_stiffness_N_m:2e-6});
+    assert.ok(result.converged);
+    const half=angle*Math.PI/360;
+    const gaps=mesh.areas.map((_,id)=>{
+      const [x,,z]=result.positions.slice(3*id,3*id+3);
+      return Math.sin(half)*z-Math.cos(half)*Math.abs(x);
+    });
+    assert.ok(gaps.every(gap=>gap>=-1e-12));
+    assert.ok(gaps.some((gap,id)=>!mesh.pins.includes(id)&&Math.abs(gap)<1e-12));
   }
 });
 
