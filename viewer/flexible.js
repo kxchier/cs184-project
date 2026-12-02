@@ -307,8 +307,9 @@ export function diagnostics(mesh,x) {
 }
 export function makeReport(config,angle,mesh,material,settings,result,computationMs,gravity=[0,0,-9.81]) {
   const reference=sampleMarkers(mesh,mesh.reference),deformed=sampleMarkers(mesh,result.positions);
+  const stiffness=mesh.geometry_type==='butterfly'&&!supportsButterflyCrease(mesh.resolution,mesh.mounting)?0:creaseStiffness(material);
   return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:angle,geometry_type:mesh.geometry_type,model:'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
-    material:{...material},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
+    material:{...material,crease_stiffness_N_rad2:stiffness},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
     convergence:{converged:result.converged,reason:result.reason,iterations:result.iterations,residual_N_m2:result.residual_N_m2},
     computation_time_ms:computationMs,diagnostics:diagnostics(mesh,result.positions),
     landmarks:Object.keys(reference).map(name=>({name,reference_m:reference[name],deformed_m:deformed[name],displacement_m:norm(sub(deformed[name],reference[name]))})),
@@ -317,11 +318,11 @@ export function makeReport(config,angle,mesh,material,settings,result,computatio
 }
 export function reportCSV(reports) {
   const columns=['book_angle_deg','landmark','reference_x_m','reference_y_m','reference_z_m','deformed_x_m','deformed_y_m','deformed_z_m','displacement_m',
-    'attachment_length_m','ridge_length_m','crease_angle_deg','mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m','poisson_ratio','mesh_resolution','converged','iterations','residual_N_m2','computation_time_ms','frame','model','gravity_x_m_s2','gravity_y_m_s2','gravity_z_m_s2','solver_settings_json','convergence_reason','illustrative_uncalibrated','geometry_type','outline_uv_json','mounting','wing_opening_angle_deg','support_settings_json'];
+    'attachment_length_m','ridge_length_m','crease_angle_deg','mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m','poisson_ratio','mesh_resolution','converged','iterations','residual_N_m2','computation_time_ms','frame','model','gravity_x_m_s2','gravity_y_m_s2','gravity_z_m_s2','solver_settings_json','convergence_reason','illustrative_uncalibrated','geometry_type','outline_uv_json','mounting','wing_opening_angle_deg','support_settings_json','crease_stiffness_N_rad2'];
   const escape=v=>`"${String(v??'').replaceAll('"','""')}"`;
   const rows=reports.flatMap(r=>r.landmarks.map(p=>[r.book_angle_deg,p.name,...p.reference_m,...p.deformed_m,p.displacement_m,
     r.configuration.geometry.attachment_length_m,r.configuration.geometry.ridge_length_m,r.configuration.geometry.crease_angle_deg,
     r.material.mass_per_area_kg_m2,r.material.bending_stiffness_N_m,r.material.stretching_modulus_N_m,r.material.poisson_ratio,r.mesh_resolution,
-    r.convergence.converged,r.convergence.iterations,r.convergence.residual_N_m2,r.computation_time_ms,r.configuration.frame,r.model,...r.gravity_m_s2,JSON.stringify(r.solver_settings),r.convergence.reason,r.material.illustrative_uncalibrated,r.geometry_type,JSON.stringify(r.mesh.outline_uv),r.mounting,r.wing_opening_angle_deg,JSON.stringify(r.configuration.support??{})]));
+    r.convergence.converged,r.convergence.iterations,r.convergence.residual_N_m2,r.computation_time_ms,r.configuration.frame,r.model,...r.gravity_m_s2,JSON.stringify(r.solver_settings),r.convergence.reason,r.material.illustrative_uncalibrated,r.geometry_type,JSON.stringify(r.mesh.outline_uv),r.mounting,r.wing_opening_angle_deg,JSON.stringify(r.configuration.support??{}),r.material.crease_stiffness_N_rad2]));
   return [columns,...rows].map(row=>row.map(escape).join(',')).join('\n')+'\n';
 }
