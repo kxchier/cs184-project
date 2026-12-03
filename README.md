@@ -15,14 +15,14 @@ npm start
 ```
 
 Open [localhost:8000](http://127.0.0.1:8000); stop with Ctrl+C.
-Drag to orbit, scroll to zoom. Choose triangular, butterfly, parallel-fold box or box pyramid geometry, set an exact angle, select rigid/flexible, and
+Drag to orbit, scroll to zoom. Choose triangular, butterfly, parallel-fold box, box pyramid or Eiffel Tower geometry, set an exact angle, select rigid/flexible, and
 optionally show the rigid overlay. Expand material settings to change mass per
 area, bending stiffness, stretching modulus, mesh resolution or gravity.
 The status reports convergence or failure; JSON/CSV export the current result.
 Use the left and right arrow keys to fold by 5° or hold Shift for 1°.
-For Triangle Flexible, Butterfly Flexible (`n=2` only for Butterfly), Boxes Flexible or Box pyramid Flexible,
+For Triangle Flexible, Butterfly Flexible (`n=2` only for Butterfly), Boxes Flexible, Box pyramid Flexible or Eiffel Tower Flexible,
 use `[` and `]` to change crease stiffness and `0` to reset it. The comparison shows the
-signed tip-adjacent ridge angles (corner-fold openings for Boxes and the pyramid) with the
+signed tip-adjacent ridge angles (corner-fold openings for Boxes, the pyramid and the tower) with the
 crease OFF and ON, plus ON minus OFF.
 Here `n` is the number of subdivisions per mesh edge. Higher Butterfly
 resolutions do not support the crease comparison.
@@ -75,3 +75,8 @@ The [box pyramid notes](docs/pyramid.md) describe four stacked cubes hinged to t
 pages at 45° to the spine. The cubes are square at 180° and fold into rhombi as
 the book closes. Selecting it opens the book to 180° and loads the stiffer
 D=0.0005 N·m preset.
+
+The [Eiffel Tower notes](docs/eiffel.md) describe a tower of arched legs, crossing
+tapered fins and platform boxes on the same 45° folding map. Its front feet are
+glued along both hinge lines. It stands upright at 180° and folds flat between
+the pages.

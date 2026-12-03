@@ -51,3 +51,12 @@ two page hinges, with per-segment `rest_rad` from the square 180° pose. Every
 spring is loaded at 60°, 90° and 120°. The comparison panel shows each cube's
 front-corner opening: the top cube in the arcs, all four in the rows. See the
 [pyramid crease results](../results/crease-resistance/pyramid-cr1/README.md).
+
+## Eiffel Tower
+
+Tower meshes apply the spring to every segment of the base and platform box
+corners, the fin glue joints and the four glued feet, with per-segment
+`rest_rad` from the 180° pose. The slot where the fins cross has no spring.
+The comparison panel shows the base corner, the second-platform corner and the
+fin crossing (in the arcs). See the
+[tower crease results](../results/crease-resistance/eiffel-cr1/README.md).
