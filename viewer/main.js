@@ -7,6 +7,7 @@ import { buildMesh, relax, sampleMarkers, defaultMaterial, defaultSolver, makeRe
 import { validateBoxes } from './boxes.js';
 import { validatePyramid } from './pyramid.js';
 import { validateEiffel } from './eiffel.js';
+import { validateBird } from './bird.js';
 import { foldKeyAngle, signedAngleDifference, dihedralArc } from './fold-controls.js';
 
 const viewport = document.querySelector('#viewport');
@@ -33,10 +34,16 @@ async function start() {
   if(!eiffelResponse.ok)throw Error('Could not load Eiffel Tower configuration');
   const eiffelConfig = await eiffelResponse.json();
   validateEiffel(eiffelConfig);
-  const configs = {triangle:config, butterfly:butterflyConfig, boxes:boxesConfig, pyramid:pyramidConfig, eiffel:eiffelConfig};
+  const birdResponse = await fetch('./configs/bird.json');
+  if(!birdResponse.ok)throw Error('Could not load bird configuration');
+  const birdConfig = await birdResponse.json();
+  validateBird(birdConfig);
+  const configs = {triangle:config, butterfly:butterflyConfig, boxes:boxesConfig, pyramid:pyramidConfig, eiffel:eiffelConfig, bird:birdConfig};
+  // The bird keeps the bottom page flat and turns only the top page.
+  const bottomFixed = type => configs[type].frame==='spine_y_bottom_page_fixed_z_up';
   // Box-like geometries share tabs, fold lines and the corner-opening comparison.
-  const boxLike = type => type==='boxes'||type==='pyramid'||type==='eiffel';
-  const displayName = {triangle:'V-fold', butterfly:'butterfly', boxes:'boxes', pyramid:'pyramid', eiffel:'tower'};
+  const boxLike = type => type==='boxes'||type==='pyramid'||type==='eiffel'||type==='bird';
+  const displayName = {triangle:'V-fold', butterfly:'butterfly', boxes:'boxes', pyramid:'pyramid', eiffel:'tower', bird:'bird'};
   const g = config.geometry;
   const size = Math.max(g.attachment_length_m, g.ridge_length_m);
   const scene = new THREE.Scene();
@@ -58,7 +65,13 @@ async function start() {
   controls.maxDistance = size * 15;
   function resetCamera() {
     const selected=document.querySelector('#geometry-type').value;
-    if(selected==='eiffel') {
+    if(selected==='bird') {
+      // From in front of and above the fixed bottom page, as in the reference
+      // photos: spine on the left, the bird flying to the right. The strip is
+      // full size (3 1/4 in), so the camera sits close.
+      camera.position.set(size*0.3,-size*0.75,size*1.1);
+      controls.target.set(size*0.25,size*0.42,size*0.1);
+    } else if(selected==='eiffel') {
       // From the front, a little above the spread: the tower is about 0.13 m tall.
       camera.position.set(0,-size*2.3,size*1.5);
       controls.target.set(0,size*0.55,size*0.6);
@@ -128,6 +141,8 @@ async function start() {
   }
   const pages = [surface('#e4e8eb'), surface('#edf0f2')];
   const panels = [surface('#879ca6', true), surface('#b3bdc4', true)];
+  // Bird wings (panels 3 and 4), drawn apart from the body halves.
+  const wings = [surface('#b8957a', true), surface('#d6bea6', true)];
   // Glue tabs of the box strips, lying flat on the pages (boxes only).
   const tabs = surface('#cfd6db', true);
   const hinges = [line('#687984', size * 0.004), line('#687984', size * 0.004), line('#687984', size * 0.004)];
@@ -172,6 +187,9 @@ async function start() {
     ['platform3_back_corner','P3 · third platform back corner'],
     ['platform2_front_corner','P2F · second platform front corner'], ['platform2_back_corner','P2B · second platform back corner'],
     ['base_front_corner','BF · base front corner, first platform'], ['base_back_corner','BB · base back corner, first platform'],
+    ['bird_head','H · bird beak tip'], ['tail_fold','T · tail, where the strip folds onto the top-page tab'],
+    ['body_fold','B · body fold, the front of the body segment'], ['square_centre','X · centre of the X-square'],
+    ['far_wing_tip','WF · far wing tip'], ['near_wing_tip','WN · near wing tip'],
   ].map(([key, name]) => {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(size * 0.009, 16, 12),
       new THREE.MeshBasicMaterial({ color: '#52616b' }));
@@ -204,6 +222,7 @@ async function start() {
   const pageRay=new THREE.Raycaster();
   function applyVisibility() {
     panels.forEach(mesh=>mesh.visible=!butterflyClosed);
+    wings.forEach(mesh=>mesh.visible=!butterflyClosed);
     curves.forEach(mesh=>mesh.visible=!butterflyClosed);
     boxFolds.visible=tabs.visible=!butterflyClosed&&boxLike(geometrySelector.value);
     overlay.forEach(mesh=>mesh.visible=!butterflyClosed&&document.querySelector('#reference-overlay').checked);
@@ -282,6 +301,7 @@ async function start() {
   function renderMesh(mesh,positions) {
     const points=Array.from({length:positions.length/3},(_,i)=>positions.slice(i*3,i*3+3));
     panels.forEach((panel,i)=>setSurface(panel,points,mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids)));
+    wings.forEach((wing,i)=>setSurface(wing,points,mesh.triangles.filter(t=>t.panel===i+3).flatMap(t=>t.ids)));
     setSurface(tabs,points,mesh.triangles.filter(t=>t.panel===2).flatMap(t=>t.ids));
     const p=sampleMarkers(mesh,positions);
     [p.left_wing_tip,p.right_wing_tip].forEach((tip,i)=>{hinges[i].visible=mesh.geometry_type==='triangle';if(hinges[i].visible)setLine(hinges[i],p.spine_origin,tip);});
@@ -342,12 +362,14 @@ async function start() {
       const resolution=Number(resolutionSelector.value);
       const activeConfig=configs[geometryType];
       const activeGeometry=activeConfig.geometry;
-      document.querySelector('#legend-left').textContent=geometryType==='eiffel'?'Walls and fins A':geometryType==='pyramid'?'Cube faces A':geometryType==='boxes'?'Box tops':'Left wing';
-      document.querySelector('#legend-right').textContent=geometryType==='eiffel'?'Walls and fins B':geometryType==='pyramid'?'Cube faces B':geometryType==='boxes'?'Box fronts':'Right wing';
-      document.querySelector('#fold-description').textContent=geometryType==='eiffel'?'Tube and platform corners, fin joints and slot · feet glued on 45° lines':geometryType==='pyramid'?'Tube folds · page hinges under the outer front faces':geometryType==='boxes'?'Parallel folds · page attachments & box corners':geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
+      document.querySelector('#legend-left').textContent=geometryType==='bird'?'Bird body and strip':geometryType==='eiffel'?'Walls and fins A':geometryType==='pyramid'?'Cube faces A':geometryType==='boxes'?'Box tops':'Left wing';
+      document.querySelector('#legend-right').textContent=geometryType==='bird'?'X-square sides':geometryType==='eiffel'?'Walls and fins B':geometryType==='pyramid'?'Cube faces B':geometryType==='boxes'?'Box fronts':'Right wing';
+      document.querySelector('#fold-description').textContent=geometryType==='bird'?'Strip folds and X-square creases (wings and their tucks in sand) · tabs glued to both pages':geometryType==='eiffel'?'Tube and platform corners, fin joints and slot · feet glued on 45° lines':geometryType==='pyramid'?'Tube folds · page hinges under the outer front faces':geometryType==='boxes'?'Parallel folds · page attachments & box corners':geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
       const solverSettings={...defaultSolver,...activeConfig.solver_settings};
       document.querySelector('#solver-notes').textContent=`ν = 0.3 · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. No contact or self-intersection handling.`;
-      document.querySelector('#geometry').textContent=geometryType==='eiffel'
+      document.querySelector('#geometry').textContent=geometryType==='bird'
+        ?`Bird: strip ${activeGeometry.strip_width_m} m wide · body segment ${activeGeometry.body_m} m · X-square ${activeGeometry.strip_width_m} m · link ${activeGeometry.link_m} m · open body height ${activeGeometry.open_body_height_m} m · bottom page fixed`
+        :geometryType==='eiffel'
         ?`Tower: base ${activeGeometry.base_m} m · height ${activeGeometry.height_m} m · platforms at ${activeGeometry.level1_m}, ${activeGeometry.level2_m} and ${activeGeometry.level3_m} m`
         :geometryType==='pyramid'
         ?`Cubes: s = ${activeGeometry.side_m} m · H = ${activeGeometry.height_m} m · page hinges at 45° to the spine`
@@ -365,15 +387,21 @@ async function start() {
       }
       // Closed pop-ups coincide with the pages; hide them (display only).
       butterflyClosed=geometryType!=='triangle'&&angle<=0.001;
-      const half=angle*Math.PI/360;
+      const half=angle*Math.PI/360, turn=angle*Math.PI/180;
       for(const [i,sign] of [[0,-1],[1,1]]) {
-        const x=sign*size*1.3*Math.sin(half),z=size*1.3*Math.cos(half);
+        // Each page: its direction away from the spine and its outward normal.
+        // Symmetric frame: pages at ±θ/2 from vertical. Bird: the bottom page
+        // (right) stays flat and the top page (left) turns through θ.
+        const [along,outward]=bottomFixed(geometryType)
+          ?(i===0?[[Math.cos(turn),0,Math.sin(turn)],[-Math.sin(turn),0,Math.cos(turn)]]:[[1,0,0],[0,0,-1]])
+          :[[sign*Math.sin(half),0,Math.cos(half)],[sign*Math.cos(half),0,-Math.sin(half)]];
+        const x=along[0]*size*1.3,z=along[2]*size*1.3;
         const inner=[[0,-size*.35,0],[x,-size*.35,z],[x,size*1.45,z],[0,size*1.45,0]];
         // Visual backing is outside the book interior; simulation still uses ideal page planes.
         const thickness=0.001;
-        const outer=inner.map(p=>[p[0]+sign*thickness*Math.cos(half),p[1],p[2]-thickness*Math.sin(half)]);
+        const outer=inner.map(p=>p.map((v,k)=>v+thickness*outward[k]));
         setSurface(pages[i],[...inner,...outer],[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);
-        setSurface(overlay[i],Array.from({length:mesh.reference.length/3},(_,j)=>mesh.reference.slice(j*3,j*3+3)),mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids));
+        setSurface(overlay[i],Array.from({length:mesh.reference.length/3},(_,j)=>mesh.reference.slice(j*3,j*3+3)),mesh.triangles.filter(t=>t.panel===i||t.panel===i+3).flatMap(t=>t.ids));
         overlay[i].visible=document.querySelector('#reference-overlay').checked;
       }
       setBookAngle(angle);
@@ -408,9 +436,9 @@ async function start() {
       if(token!==generation)return;
       currentReport=makeReport(activeConfig,angle,mesh,activeMaterial,solverSettings,result,computationMs,gravity);
       if(!flexible) {
-        currentReport.model=mesh.mounting==='eiffel_lattice'?'rigid_eiffel_lattice':mesh.mounting==='box_pyramid'?'rigid_box_pyramid':mesh.mounting==='parallel_fold'?'rigid_parallel_fold':mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
+        currentReport.model=mesh.mounting==='waterbomb_strip_bird'?'rigid_waterbomb_strip_bird':mesh.mounting==='eiffel_lattice'?'rigid_eiffel_lattice':mesh.mounting==='box_pyramid'?'rigid_box_pyramid':mesh.mounting==='parallel_fold'?'rigid_parallel_fold':mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
         currentReport.convergence={converged:null,reason:'not_applicable_prescribed_geometry',iterations:0,residual_N_m2:null};
-        solverStatus.textContent=butterflyClosed?`Closed book · ${displayName[geometryType]} concealed (display only)`:mesh.mounting==='eiffel_lattice'?'Eiffel Tower · rigid walls and fins follow the 45° hinge linkage (square at 180°)':mesh.mounting==='box_pyramid'?'Box pyramid · rigid faces follow the prism linkage (square cubes at 180°)':mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
+        solverStatus.textContent=butterflyClosed?`Closed book · ${displayName[geometryType]} concealed (display only)`:mesh.mounting==='waterbomb_strip_bird'?'Flapping bird · rigid strip with a waterbomb X-square on a fold schedule fitted to the reference photos (bottom page fixed, top page at the book angle)':mesh.mounting==='eiffel_lattice'?'Eiffel Tower · rigid walls and fins follow the 45° hinge linkage (square at 180°)':mesh.mounting==='box_pyramid'?'Box pyramid · rigid faces follow the prism linkage (square cubes at 180°)':mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
       } else {
         solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
       }
@@ -471,11 +499,21 @@ async function start() {
       }
     }
   }
+  // The bird's strip has free motions that only crease stiffness and page
+  // contact hold, which the solver lacks, so it offers the rigid model only.
+  function syncModelMode() {
+    const bird=geometrySelector.value==='bird',option=modelMode.querySelector('option[value="flexible"]');
+    option.disabled=bird;
+    if(bird)modelMode.value='rigid';
+  }
+  syncModelMode();
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
   let previousGeometry=geometrySelector.value;
   document.querySelector('#geometry-type').addEventListener('change',()=>{
     const selected=configs[document.querySelector('#geometry-type').value];
-    // The pyramid and tower open at 180°, their designed shape; leaving them returns to 90°.
+    syncModelMode();
+    // The pyramid and tower open at 180°, their designed shape, and the bird at
+    // 150°; leaving them returns to 90°.
     const opening=selected.default_opening_deg??(configs[previousGeometry].default_opening_deg!==undefined?90:Number(exact.value));
     previousGeometry=geometrySelector.value;
     resolutionSelector.value=selected.mesh_resolution??4;

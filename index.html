@@ -18,7 +18,7 @@
     </section>
     <aside>
       <label for="geometry-type">Geometry</label>
-      <select id="geometry-type"><option value="triangle">Triangular V-fold</option><option value="butterfly">Butterfly · raised wings</option><option value="boxes">Parallel-fold boxes · three boxes</option><option value="pyramid">Box pyramid · tumbling blocks</option><option value="eiffel">Eiffel Tower · crossing fins</option></select>
+      <select id="geometry-type"><option value="triangle">Triangular V-fold</option><option value="butterfly">Butterfly · raised wings</option><option value="boxes">Parallel-fold boxes · three boxes</option><option value="pyramid">Box pyramid · tumbling blocks</option><option value="eiffel">Eiffel Tower · crossing fins</option><option value="bird">Flapping bird · X-square strip</option></select>
       <label for="model-mode">Model</label>
       <select id="model-mode"><option value="rigid">Rigid geometric baseline</option><option value="flexible">Flexible panels under gravity</option></select>
       <label class="check"><input id="reference-overlay" type="checkbox"> Show rigid reference</label>
@@ -69,11 +69,11 @@
       <ul class="legend"><li><i class="left"></i><span id="legend-left">Left wing</span></li><li><i class="right"></i><span id="legend-right">Right wing</span></li><li><i class="hinge"></i><span id="fold-description">Hinges O–L, O–R, O–C</span></li></ul>
       <details><summary>Measurements & model notes</summary>
       <label class="check"><input id="show-labels" type="checkbox" checked> Show landmark labels</label>
-      <p>O: spine origin · L/R: triangle attachment tips or butterfly lower tips · C: body crease tip<br>IL/IR: panel interiors · FL/FR: free-edge midpoints<br>BL/BR: butterfly outer tips (butterfly only)<br>Kn/Tn/Fn: box n corner fold, top centre, front centre (boxes only)<br>Fn/Bn: pyramid cube n front and back corner folds, mid-height (pyramid only; 1 left, 2 right, 3 top, 4 back beneath the top)<br>Top, L3, P3, P2F/P2B, BF/BB: tower tip, third-level axis, platform and base corners (tower only)</p>
+      <p>O: spine origin · L/R: triangle attachment tips or butterfly lower tips · C: body crease tip<br>IL/IR: panel interiors · FL/FR: free-edge midpoints<br>BL/BR: butterfly outer tips (butterfly only)<br>Kn/Tn/Fn: box n corner fold, top centre, front centre (boxes only)<br>Fn/Bn: pyramid cube n front and back corner folds, mid-height (pyramid only; 1 left, 2 right, 3 top, 4 back beneath the top)<br>Top, L3, P3, P2F/P2B, BF/BB: tower tip, third-level axis, platform and base corners (tower only)<br>H, T, B, X, WF/WN: bird beak, tail fold, body fold, X-square centre, far and near wing tips (bird only; rigid model only)</p>
       <h2>Landmarks · metres</h2>
       <table><thead><tr><th>ID</th><th>x</th><th>y</th><th>z</th></tr></thead><tbody id="coordinates"></tbody></table>
       <h2>Reference frame</h2>
-      <p>+x: right page · +y: spine · +z: up<br>Boxes: back = left page, floor = right page; strips glued on top<br>Pyramid: outer front faces hinged on the pages at 45° to the spine<br>Tower: front legs' feet glued on the same 45° lines<br>Gravity: (0, 0, −9.81) m/s²</p>
+      <p>+x: right page · +y: spine · +z: up<br>Boxes: back = left page, floor = right page; strips glued on top<br>Pyramid: outer front faces hinged on the pages at 45° to the spine<br>Tower: front legs' feet glued on the same 45° lines<br>Bird: bottom (right) page fixed flat in z = 0; the top page turns through the book angle<br>Gravity: (0, 0, −9.81) m/s²</p>
       <p id="geometry"></p>
       <p class="muted">Zero-thickness surfaces. At 0° panels coincide; at 180° panels lie on the pages. These are ideal kinematic limits.</p>
       </details>

@@ -15,7 +15,7 @@ npm start
 ```
 
 Open [localhost:8000](http://127.0.0.1:8000); stop with Ctrl+C.
-Drag to orbit, scroll to zoom. Choose triangular, butterfly, parallel-fold box, box pyramid or Eiffel Tower geometry, set an exact angle, select rigid/flexible, and
+Drag to orbit, scroll to zoom. Choose triangular, butterfly, parallel-fold box, box pyramid, Eiffel Tower or flapping bird geometry, set an exact angle, select rigid/flexible, and
 optionally show the rigid overlay. Expand material settings to change mass per
 area, bending stiffness, stretching modulus, mesh resolution or gravity.
 The status reports convergence or failure; JSON/CSV export the current result.
@@ -80,3 +80,9 @@ The [Eiffel Tower notes](docs/eiffel.md) describe a tower of arched legs, crossi
 tapered fins and platform boxes on the same 45° folding map. Its front feet are
 glued along both hinge lines. It stands upright at 180° and folds flat between
 the pages.
+
+The [flapping bird notes](docs/bird.md) describe a full-size bird on one strip
+glued across both pages, after the photos in `references/bird`. An X-square
+creased on its diagonals folds like a waterbomb: opening the book sweeps the
+wings out toward the head, and closing it tucks them inside. The viewer keeps the bottom page flat and turns only
+the top page. The bird is rigid-only; selecting it opens the book to 150°.

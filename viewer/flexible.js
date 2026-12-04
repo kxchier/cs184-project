@@ -4,6 +4,7 @@ import { butterflyTopology, butterflyOutline, butterflyLowerTip, butterflyUpperT
 import { boxTopology } from './boxes.js';
 import { pyramidTopology } from './pyramid.js';
 import { eiffelTopology } from './eiffel.js';
+import { birdTopology } from './bird.js';
 export const defaultMaterial = { mass_per_area_kg_m2: 0.08, bending_stiffness_N_m: 0.00002,
   stretching_modulus_N_m: 100, poisson_ratio: 0.3, illustrative_uncalibrated: true };
 export const defaultSolver = { max_iterations: 6000, residual_tolerance_N_m2: 0.005,
@@ -29,6 +30,7 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
   if(geometryType==='boxes')return buildBoxMesh(config,angle,resolution);
   if(geometryType==='pyramid')return buildLatticeMesh(pyramidTopology,config,angle,resolution,'box_pyramid','pyramid');
   if(geometryType==='eiffel')return buildLatticeMesh(eiffelTopology,config,angle,resolution,'eiffel_lattice','eiffel');
+  if(geometryType==='bird')return buildLatticeMesh(birdTopology,config,angle,resolution,'waterbomb_strip_bird','bird');
   const p = solve(config, angle).landmarks_m;
   if(!['triangle','butterfly'].includes(geometryType))throw Error('Unknown geometry type');
   const mounting=geometryType==='butterfly'?(config.mounting??'spine'):'raised_vfold';
@@ -147,7 +149,8 @@ function buildBoxMesh(config, angle, resolution) {
     free_boundaries:[],corner_edges:topology.corner_edges,tab_edges:topology.tab_edges,outline_uv:[]};
 }
 
-// Lattice pop-ups (box pyramid, Eiffel Tower) share the 45° hinge folding map.
+// Lattice pop-ups (box pyramid, Eiffel Tower) share the 45° hinge folding map;
+// the bird uses the same fold bookkeeping for its strip folds, X-square and tabs.
 // Creases: every segment of every fold the topology lists. Each rest angle is
 // that segment's dihedral in the rigid model at crease_rest_opening_deg (180°:
 // the shape as designed and creased).
@@ -225,8 +228,16 @@ function dihedral(a,b,c,d) {
 // Box corner-fold openings in radians, one per box: the angle at the mid-span
 // corner vertex between its neighbours one row into the top and the front.
 // It equals the book angle in the rigid linkage (results/crease-resistance/boxes-cr1).
+// A four-vertex probe [a, b, c, d] is instead the unsigned dihedral along a→b
+// between the faces through c and d (the bird's folds).
 export function measureCornerOpenings(mesh, positions) {
-  return mesh.corner_probes?.map(([p,c,q])=>{
+  return mesh.corner_probes?.map(probe=>{
+    if(probe.length===4) {
+      const [a,b,c,d]=probe.map(id=>point(positions,id)), e=sub(b,a), l=dot(e,e);
+      const u=sub(sub(c,a),e.map(v=>v*dot(sub(c,a),e)/l)), v=sub(sub(d,a),e.map(w=>w*dot(sub(d,a),e)/l));
+      return Math.atan2(norm(cross(u,v)),dot(u,v));
+    }
+    const [p,c,q]=probe;
     const u=sub(point(positions,p),point(positions,c)),v=sub(point(positions,q),point(positions,c));
     return Math.atan2(norm(cross(u,v)),dot(u,v));
   }) ?? null;
@@ -391,13 +402,13 @@ export function diagnostics(mesh,x) {
 export function makeReport(config,angle,mesh,material,settings,result,computationMs,gravity=[0,0,-9.81]) {
   const reference=sampleMarkers(mesh,mesh.reference),deformed=sampleMarkers(mesh,result.positions);
   const stiffness=creaseApplies(mesh)?creaseStiffness(material):0;
-  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:['parallel_fold','box_pyramid','eiffel_lattice'].includes(mesh.mounting)?null:angle,geometry_type:mesh.geometry_type,model:'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
+  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:['parallel_fold','box_pyramid','eiffel_lattice','waterbomb_strip_bird'].includes(mesh.mounting)?null:angle,geometry_type:mesh.geometry_type,model:'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
     material:{...material,crease_stiffness_N_rad2:stiffness},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
     convergence:{converged:result.converged,reason:result.reason,iterations:result.iterations,residual_N_m2:result.residual_N_m2},
     computation_time_ms:computationMs,diagnostics:diagnostics(mesh,result.positions),
     landmarks:Object.keys(reference).map(name=>({name,reference_m:reference[name],deformed_m:deformed[name],displacement_m:norm(sub(deformed[name],reference[name]))})),
     mesh:{reference_positions_m:mesh.reference,deformed_positions_m:result.positions,triangles:mesh.triangles,pinned_vertex_ids:mesh.pins,support_vertex_ids:mesh.mounting==='spine_root_support'?mesh.pins:[],corner_fold_vertex_ids:mesh.corner_edges??[],glue_tab_vertex_ids:mesh.tab_edges??[],ridge_vertex_ids:mesh.ridge,attachment_edges:mesh.attachment_edges,free_boundaries:mesh.free_boundaries,material_coordinates_uv:mesh.uv,outline_uv:mesh.outline_uv,marker_definitions:mesh.markers},
-    limitations:['Illustrative uncalibrated parameters; numerical experiment only','No contact, self-collision, or intersection detection',mesh.mounting==='eiffel_lattice'?'Local equilibrium from the rigid Eiffel Tower initialization; no global minimum guarantee':mesh.mounting==='box_pyramid'?'Local equilibrium from the rigid box-pyramid initialization; no global minimum guarantee':mesh.mounting==='parallel_fold'?'Local equilibrium from the rigid parallel-fold initialization; no global minimum guarantee':mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
+    limitations:['Illustrative uncalibrated parameters; numerical experiment only','No contact, self-collision, or intersection detection',mesh.mounting==='waterbomb_strip_bird'?'Rigid fold schedule fitted to the reference photos (see docs/bird.md); flexible solving is not offered for the bird. Frame: bottom page fixed flat, top page at the book angle':mesh.mounting==='eiffel_lattice'?'Local equilibrium from the rigid Eiffel Tower initialization; no global minimum guarantee':mesh.mounting==='box_pyramid'?'Local equilibrium from the rigid box-pyramid initialization; no global minimum guarantee':mesh.mounting==='parallel_fold'?'Local equilibrium from the rigid parallel-fold initialization; no global minimum guarantee':mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
 }
 export function reportCSV(reports) {
   const columns=['book_angle_deg','landmark','reference_x_m','reference_y_m','reference_z_m','deformed_x_m','deformed_y_m','deformed_z_m','displacement_m',
