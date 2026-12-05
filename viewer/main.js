@@ -8,6 +8,7 @@ import { validateBoxes } from './boxes.js';
 import { validatePyramid } from './pyramid.js';
 import { validateEiffel } from './eiffel.js';
 import { validateBird } from './bird.js';
+import { validateFins } from './fins.js';
 import { foldKeyAngle, signedAngleDifference, dihedralArc } from './fold-controls.js';
 
 const viewport = document.querySelector('#viewport');
@@ -38,12 +39,16 @@ async function start() {
   if(!birdResponse.ok)throw Error('Could not load bird configuration');
   const birdConfig = await birdResponse.json();
   validateBird(birdConfig);
-  const configs = {triangle:config, butterfly:butterflyConfig, boxes:boxesConfig, pyramid:pyramidConfig, eiffel:eiffelConfig, bird:birdConfig};
+  const finsResponse = await fetch('./configs/fins.json');
+  if(!finsResponse.ok)throw Error('Could not load fins configuration');
+  const finsConfig = await finsResponse.json();
+  validateFins(finsConfig);
+  const configs = {triangle:config, butterfly:butterflyConfig, boxes:boxesConfig, pyramid:pyramidConfig, eiffel:eiffelConfig, fins:finsConfig, bird:birdConfig};
   // The bird keeps the bottom page flat and turns only the top page.
   const bottomFixed = type => configs[type].frame==='spine_y_bottom_page_fixed_z_up';
   // Box-like geometries share tabs, fold lines and the corner-opening comparison.
-  const boxLike = type => type==='boxes'||type==='pyramid'||type==='eiffel'||type==='bird';
-  const displayName = {triangle:'V-fold', butterfly:'butterfly', boxes:'boxes', pyramid:'pyramid', eiffel:'tower', bird:'bird'};
+  const boxLike = type => type==='boxes'||type==='pyramid'||type==='eiffel'||type==='fins'||type==='bird';
+  const displayName = {triangle:'V-fold', butterfly:'butterfly', boxes:'boxes', pyramid:'pyramid', eiffel:'tower', fins:'fins', bird:'bird'};
   const g = config.geometry;
   const size = Math.max(g.attachment_length_m, g.ridge_length_m);
   const scene = new THREE.Scene();
@@ -71,6 +76,10 @@ async function start() {
       // full size (3 1/4 in), so the camera sits close.
       camera.position.set(size*0.3,-size*0.75,size*1.1);
       controls.target.set(size*0.25,size*0.42,size*0.1);
+    } else if(selected==='fins') {
+      // From the front right, a little above the spread, looking along the row.
+      camera.position.set(size*1.5,-size*1.3,size*1.2);
+      controls.target.set(0,size*0.5,size*0.4);
     } else if(selected==='eiffel') {
       // From the front, a little above the spread: the tower is about 0.13 m tall.
       camera.position.set(0,-size*2.3,size*1.5);
@@ -187,6 +196,7 @@ async function start() {
     ['platform3_back_corner','P3 · third platform back corner'],
     ['platform2_front_corner','P2F · second platform front corner'], ['platform2_back_corner','P2B · second platform back corner'],
     ['base_front_corner','BF · base front corner, first platform'], ['base_back_corner','BB · base back corner, first platform'],
+    ...finsConfig.geometry.fins.map((_,i)=>[`fin${i+1}_apex`,`A${i+1} · fin ${i+1} apex, top of its ridge`]),
     ['bird_head','H · bird beak tip'], ['tail_fold','T · tail, where the strip folds onto the top-page tab'],
     ['body_fold','B · body fold, the front of the body segment'], ['square_centre','X · centre of the X-square'],
     ['far_wing_tip','WF · far wing tip'], ['near_wing_tip','WN · near wing tip'],
@@ -239,19 +249,19 @@ async function start() {
   const creaseControls=document.querySelector('#crease-controls');
   const creaseReadout=document.querySelector('#crease-stiffness');
   const creasePresets=[0,0.00003,0.0001,0.0003,0.001];
-  const creasePreset={triangle:0,butterfly:0,boxes:0,pyramid:0,eiffel:0};
+  const creasePreset={triangle:0,butterfly:0,boxes:0,pyramid:0,eiffel:0,fins:0};
   const resolutionSelector=document.querySelector('#resolution');
   const butterflyFlexible=()=>geometrySelector.value==='butterfly'&&modelMode.value==='flexible';
   const butterflySupported=()=>supportsButterflyCrease(Number(resolutionSelector.value),butterflyConfig.mounting);
   const boxesFlexible=()=>boxLike(geometrySelector.value)&&modelMode.value==='flexible';
   const creaseActive=()=>modelMode.value==='flexible'&&(geometrySelector.value!=='butterfly'||butterflySupported());
-  // Box-like models compare every corner-fold opening. The arcs feature item 3:
-  // box 3 (the long top) or the pyramid's top cube.
-  const featuredBox=2;
+  // Box-like models compare every corner-fold opening. The arcs feature item 3
+  // (box 3, the long top, or the pyramid's top cube), or the tallest middle fin.
+  const featuredIndex=()=>geometrySelector.value==='fins'?finsConfig.geometry.fins.length>>1:2;
   const measureCrease=(mesh,positions)=>mesh.corner_probes?measureCornerOpenings(mesh,positions):measureTipDihedral(mesh,positions);
-  const rowLabel=b=>geometrySelector.value==='eiffel'?['Base corner','Second platform corner','Fin crossing'][b]
+  const rowLabel=b=>geometrySelector.value==='fins'?`Fin ${b+1}`:geometrySelector.value==='eiffel'?['Base corner','Second platform corner','Fin crossing'][b]
     :geometrySelector.value==='pyramid'?['Left cube','Right cube','Top cube','Back cube'][b]:`Box ${b+1}`;
-  const featured=value=>Array.isArray(value)?value[featuredBox]:value;
+  const featured=value=>Array.isArray(value)?value[featuredIndex()]:value;
   const boxRows=document.querySelector('#crease-box-values');
   const butterflyCreaseNote=document.querySelector('#butterfly-crease-note');
   const comparison=document.querySelector('#crease-comparison');
@@ -269,7 +279,7 @@ async function start() {
     comparisonValues[1].textContent=disabled?'Disabled':format(mainOn);
     comparisonValues[2].textContent=signed(difference(mainOff,mainOn));
     comparisonArcs.forEach((arc,i)=>arc.setAttribute('d',dihedralArc(i===0?mainOff??null:disabled?null:mainOn??null,45+90*i)));
-    const boxes=['boxes','pyramid','eiffel'].includes(geometrySelector.value);
+    const boxes=['boxes','pyramid','eiffel','fins'].includes(geometrySelector.value);
     boxRows.hidden=!boxes;
     const count=Math.max(Array.isArray(off)?off.length:0,Array.isArray(on)?on.length:0);
     if(boxes) boxRows.replaceChildren(...Array.from({length:count},(_,b)=>{
@@ -336,14 +346,18 @@ async function start() {
     creaseReadout.value=`${stiffness} N/rad²`;
     butterflyCreaseNote.hidden=!butterflyFlexible()&&!boxesFlexible();
     const boxes=boxLike(geometryType);
-    document.querySelector('#crease-comparison-title').textContent=geometryType==='eiffel'
+    document.querySelector('#crease-comparison-title').textContent=geometryType==='fins'
+      ?`Fin ${featuredIndex()+1} ridge opening · mid-height (rigid: set by its glue and ridge angles, rest at 180°)`
+      :geometryType==='eiffel'
       ?'Fin crossing · front quadrant below the third level (rigid = rhombus angle, rest 90° at 180°)'
       :geometryType==='pyramid'
       ?'Top cube front-corner opening · mid-height (rigid = rhombus angle, rest 90° at 180°)'
-      :boxes?`Box ${featuredBox+1} corner-fold opening · mid-span (rigid = book angle, rest 90°)`:'Tip-adjacent O–C ridge dihedral';
-    comparison.setAttribute('aria-label',geometryType==='eiffel'?'Tower fold openings':geometryType==='pyramid'?'Cube front-corner openings':boxes?'Box corner-fold openings':'Tip-adjacent ridge dihedral');
+      :boxes?`Box ${featuredIndex()+1} corner-fold opening · mid-span (rigid = book angle, rest 90°)`:'Tip-adjacent O–C ridge dihedral';
+    comparison.setAttribute('aria-label',geometryType==='fins'?'Fin ridge openings':geometryType==='eiffel'?'Tower fold openings':geometryType==='pyramid'?'Cube front-corner openings':boxes?'Box corner-fold openings':'Tip-adjacent ridge dihedral');
     document.querySelector('#crease-controls-label').textContent=boxes?'Fold crease stiffness':'Ridge crease stiffness';
-    if(boxesFlexible()&&geometryType==='eiffel') {
+    if(boxesFlexible()&&geometryType==='fins') {
+      butterflyCreaseNote.textContent='Experimental fin crease response · springs on every ridge and glue hinge · rest at 180° · Uncalibrated numerical model';
+    } else if(boxesFlexible()&&geometryType==='eiffel') {
       butterflyCreaseNote.textContent='Experimental tower crease response · springs on tube and platform corners, fin glue joints and feet · frictionless fin slot · rest at 180° · Uncalibrated numerical model';
     } else if(boxesFlexible()&&geometryType==='pyramid') {
       butterflyCreaseNote.textContent='Experimental pyramid crease response · springs on every tube fold and both page hinges · rest at the 180° cubes · Uncalibrated numerical model';
@@ -362,13 +376,17 @@ async function start() {
       const resolution=Number(resolutionSelector.value);
       const activeConfig=configs[geometryType];
       const activeGeometry=activeConfig.geometry;
-      document.querySelector('#legend-left').textContent=geometryType==='bird'?'Bird body and strip':geometryType==='eiffel'?'Walls and fins A':geometryType==='pyramid'?'Cube faces A':geometryType==='boxes'?'Box tops':'Left wing';
-      document.querySelector('#legend-right').textContent=geometryType==='bird'?'X-square sides':geometryType==='eiffel'?'Walls and fins B':geometryType==='pyramid'?'Cube faces B':geometryType==='boxes'?'Box fronts':'Right wing';
-      document.querySelector('#fold-description').textContent=geometryType==='bird'?'Strip folds and X-square creases (wings and their tucks in sand) · tabs glued to both pages':geometryType==='eiffel'?'Tube and platform corners, fin joints and slot · feet glued on 45° lines':geometryType==='pyramid'?'Tube folds · page hinges under the outer front faces':geometryType==='boxes'?'Parallel folds · page attachments & box corners':geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
+      document.querySelector('#legend-left').textContent=geometryType==='fins'?'Left fin halves':geometryType==='bird'?'Bird body and strip':geometryType==='eiffel'?'Walls and fins A':geometryType==='pyramid'?'Cube faces A':geometryType==='boxes'?'Box tops':'Left wing';
+      document.querySelector('#legend-right').textContent=geometryType==='fins'?'Right fin halves':geometryType==='bird'?'X-square sides':geometryType==='eiffel'?'Walls and fins B':geometryType==='pyramid'?'Cube faces B':geometryType==='boxes'?'Box fronts':'Right wing';
+      document.querySelector('#fold-description').textContent=geometryType==='fins'?'Fin ridges (mountain) · half-bases glued in a V across the spine':geometryType==='bird'?'Strip folds and X-square creases (wings and their tucks in sand) · tabs glued to both pages':geometryType==='eiffel'?'Tube and platform corners, fin joints and slot · feet glued on 45° lines':geometryType==='pyramid'?'Tube folds · page hinges under the outer front faces':geometryType==='boxes'?'Parallel folds · page attachments & box corners':geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
+      // "a–b" from first to last value, or one value when they all agree.
+      const range=values=>values.every(v=>v===values[0])?`${values[0]}`:`${values[0]}–${values.at(-1)}`;
       const solverSettings={...defaultSolver,...activeConfig.solver_settings};
       document.querySelector('#solver-notes').textContent=`ν = 0.3 · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. No contact or self-intersection handling.`;
       document.querySelector('#geometry').textContent=geometryType==='bird'
         ?`Bird: strip ${activeGeometry.strip_width_m} m wide · body segment ${activeGeometry.body_m} m · X-square ${activeGeometry.strip_width_m} m · link ${activeGeometry.link_m} m · open body height ${activeGeometry.open_body_height_m} m · bottom page fixed`
+        :geometryType==='fins'
+        ?`Fins: ${activeGeometry.fins.length} hollow triangles · half-bases ${range(activeGeometry.fins.map(f=>f.half_base_m??activeGeometry.half_base_m))} m · heights ${Math.min(...activeGeometry.fins.map(f=>f.height_m))}–${Math.max(...activeGeometry.fins.map(f=>f.height_m))} m · glue angles ${range(activeGeometry.fins.map(f=>f.glue_angle_deg??activeGeometry.glue_angle_deg))}° · ridge angles ${range(activeGeometry.fins.map(f=>f.ridge_angle_deg??activeGeometry.ridge_angle_deg))}° · band ${activeGeometry.band_m} m`
         :geometryType==='eiffel'
         ?`Tower: base ${activeGeometry.base_m} m · height ${activeGeometry.height_m} m · platforms at ${activeGeometry.level1_m}, ${activeGeometry.level2_m} and ${activeGeometry.level3_m} m`
         :geometryType==='pyramid'
@@ -436,9 +454,9 @@ async function start() {
       if(token!==generation)return;
       currentReport=makeReport(activeConfig,angle,mesh,activeMaterial,solverSettings,result,computationMs,gravity);
       if(!flexible) {
-        currentReport.model=mesh.mounting==='waterbomb_strip_bird'?'rigid_waterbomb_strip_bird':mesh.mounting==='eiffel_lattice'?'rigid_eiffel_lattice':mesh.mounting==='box_pyramid'?'rigid_box_pyramid':mesh.mounting==='parallel_fold'?'rigid_parallel_fold':mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
+        currentReport.model=mesh.mounting==='waterbomb_strip_bird'?'rigid_waterbomb_strip_bird':mesh.mounting==='hollow_fins'?'rigid_hollow_fins':mesh.mounting==='eiffel_lattice'?'rigid_eiffel_lattice':mesh.mounting==='box_pyramid'?'rigid_box_pyramid':mesh.mounting==='parallel_fold'?'rigid_parallel_fold':mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
         currentReport.convergence={converged:null,reason:'not_applicable_prescribed_geometry',iterations:0,residual_N_m2:null};
-        solverStatus.textContent=butterflyClosed?`Closed book · ${displayName[geometryType]} concealed (display only)`:mesh.mounting==='waterbomb_strip_bird'?'Flapping bird · rigid strip with a waterbomb X-square on a fold schedule fitted to the reference photos (bottom page fixed, top page at the book angle)':mesh.mounting==='eiffel_lattice'?'Eiffel Tower · rigid walls and fins follow the 45° hinge linkage (square at 180°)':mesh.mounting==='box_pyramid'?'Box pyramid · rigid faces follow the prism linkage (square cubes at 180°)':mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
+        solverStatus.textContent=butterflyClosed?`Closed book · ${displayName[geometryType]} concealed (display only)`:mesh.mounting==='waterbomb_strip_bird'?'Flapping bird · rigid strip with a waterbomb X-square on a fold schedule fitted to the reference photos (bottom page fixed, top page at the book angle)':mesh.mounting==='hollow_fins'?'Hollow fins · rigid V-fold halves turn about their glue lines (fanned row, standing at 180°)':mesh.mounting==='eiffel_lattice'?'Eiffel Tower · rigid walls and fins follow the 45° hinge linkage (square at 180°)':mesh.mounting==='box_pyramid'?'Box pyramid · rigid faces follow the prism linkage (square cubes at 180°)':mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
       } else {
         solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
       }

@@ -15,14 +15,14 @@ npm start
 ```
 
 Open [localhost:8000](http://127.0.0.1:8000); stop with Ctrl+C.
-Drag to orbit, scroll to zoom. Choose triangular, butterfly, parallel-fold box, box pyramid, Eiffel Tower or flapping bird geometry, set an exact angle, select rigid/flexible, and
+Drag to orbit, scroll to zoom. Choose triangular, butterfly, parallel-fold box, box pyramid, Eiffel Tower, hollow fins or flapping bird geometry, set an exact angle, select rigid/flexible, and
 optionally show the rigid overlay. Expand material settings to change mass per
 area, bending stiffness, stretching modulus, mesh resolution or gravity.
 The status reports convergence or failure; JSON/CSV export the current result.
 Use the left and right arrow keys to fold by 5° or hold Shift for 1°.
-For Triangle Flexible, Butterfly Flexible (`n=2` only for Butterfly), Boxes Flexible, Box pyramid Flexible or Eiffel Tower Flexible,
+For Triangle Flexible, Butterfly Flexible (`n=2` only for Butterfly), Boxes Flexible, Box pyramid Flexible, Eiffel Tower Flexible or Hollow fins Flexible,
 use `[` and `]` to change crease stiffness and `0` to reset it. The comparison shows the
-signed tip-adjacent ridge angles (corner-fold openings for Boxes, the pyramid and the tower) with the
+signed tip-adjacent ridge angles (corner-fold openings for Boxes, the pyramid and the tower; ridge openings for the fins) with the
 crease OFF and ON, plus ON minus OFF.
 Here `n` is the number of subdivisions per mesh edge. Higher Butterfly
 resolutions do not support the crease comparison.
@@ -80,6 +80,13 @@ The [Eiffel Tower notes](docs/eiffel.md) describe a tower of arched legs, crossi
 tapered fins and platform boxes on the same 45° folding map. Its front feet are
 glued along both hinge lines. It stands upright at 180° and folds flat between
 the pages.
+
+The [hollow fin notes](docs/fins.md) describe nine hollow triangles in a row
+along the spine, each folded in half along its altitude and glued in a V across
+the spine. Their heights rise and fall in an arch, and the row fans out from
+leaning, narrow fins with long bases to upright, wider ones with short bases. They stand up at 180°
+and fold flat as the book closes. Selecting it opens the book to 180° and loads
+the stiffer D=0.0005 N·m preset.
 
 The [flapping bird notes](docs/bird.md) describe a full-size bird on one strip
 glued across both pages, after the photos in `references/bird`. An X-square

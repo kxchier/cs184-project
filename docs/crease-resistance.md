@@ -60,3 +60,14 @@ corners, the fin glue joints and the four glued feet, with per-segment
 The comparison panel shows the base corner, the second-platform corner and the
 fin crossing (in the arcs). See the
 [tower crease results](../results/crease-resistance/eiffel-cr1/README.md).
+
+## Hollow fins
+
+Fin meshes apply the spring to every segment of each fin's ridge and both glue
+hinges, with per-segment `rest_rad` from the 180° pose. Every spring is loaded
+at 60°, 90° and 120°. The comparison panel shows each fin's ridge opening at
+mid-height: fin 5 (the tallest) in the arcs, all nine in the rows. The springs
+close the ridges slightly, because the glue hinges carry most of the spring
+energy. Only n = 2 meets the standard force tolerance; n = 4 is reported at a
+relaxed 0.01 N/m² and flagged. See the
+[fin crease results](../results/crease-resistance/fins-cr1/README.md).
