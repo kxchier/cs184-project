@@ -2,7 +2,8 @@
 
 In the viewer, open **Material & solver settings** to choose paper or latex.
 The estimates below use published samples. We have yet to measure our own
-sheets. The triangle defaults to printer paper and the butterfly to cardstock.
+sheets. The triangle defaults to printer paper. The butterfly uses its original
+body-supported material configuration as its geometry default.
 
 ## Paper
 
