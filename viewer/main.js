@@ -9,6 +9,7 @@ import { validatePyramid } from './pyramid.js';
 import { validateEiffel } from './eiffel.js';
 import { validateBird } from './bird.js';
 import { validateFins } from './fins.js';
+import { validateHouse, smokeTravel, houseMesh } from './house.js';
 import { foldKeyAngle, signedAngleDifference, dihedralArc } from './fold-controls.js';
 
 const viewport = document.querySelector('#viewport');
@@ -43,12 +44,16 @@ async function start() {
   if(!finsResponse.ok)throw Error('Could not load fins configuration');
   const finsConfig = await finsResponse.json();
   validateFins(finsConfig);
-  const configs = {triangle:config, butterfly:butterflyConfig, boxes:boxesConfig, pyramid:pyramidConfig, eiffel:eiffelConfig, fins:finsConfig, bird:birdConfig};
+  const houseResponse = await fetch('./configs/house.json');
+  if(!houseResponse.ok)throw Error('Could not load house configuration');
+  const houseConfig = await houseResponse.json();
+  validateHouse(houseConfig);
+  const configs = {triangle:config, butterfly:butterflyConfig, boxes:boxesConfig, pyramid:pyramidConfig, eiffel:eiffelConfig, fins:finsConfig, bird:birdConfig, house:houseConfig};
   // The bird keeps the bottom page flat and turns only the top page.
   const bottomFixed = type => configs[type].frame==='spine_y_bottom_page_fixed_z_up';
   // Box-like geometries share tabs, fold lines and the corner-opening comparison.
-  const boxLike = type => type==='boxes'||type==='pyramid'||type==='eiffel'||type==='fins'||type==='bird';
-  const displayName = {triangle:'V-fold', butterfly:'butterfly', boxes:'boxes', pyramid:'pyramid', eiffel:'tower', fins:'fins', bird:'bird'};
+  const boxLike = type => type==='boxes'||type==='pyramid'||type==='eiffel'||type==='fins'||type==='bird'||type==='house';
+  const displayName = {triangle:'V-fold', butterfly:'butterfly', boxes:'boxes', pyramid:'pyramid', eiffel:'tower', fins:'fins', bird:'bird', house:'house'};
   const g = config.geometry;
   const size = Math.max(g.attachment_length_m, g.ridge_length_m);
   const scene = new THREE.Scene();
@@ -76,6 +81,11 @@ async function start() {
       // full size (3 1/4 in), so the camera sits close.
       camera.position.set(size*0.3,-size*0.75,size*1.1);
       controls.target.set(size*0.25,size*0.42,size*0.1);
+    } else if(selected==='house') {
+      // From the front right, a little above the spread: the chimney and the
+      // tab at the right page's front edge are both in view.
+      camera.position.set(size*1.4,-size*2.6,size*1.6);
+      controls.target.set(size*0.2,size*0.25,size*0.3);
     } else if(selected==='fins') {
       // From the front right, a little above the spread, looking along the row.
       camera.position.set(size*1.5,-size*1.3,size*1.2);
@@ -154,6 +164,9 @@ async function start() {
   const wings = [surface('#b8957a', true), surface('#d6bea6', true)];
   // Glue tabs of the box strips, lying flat on the pages (boxes only).
   const tabs = surface('#cfd6db', true);
+  // The house's printed colours (panel 5), one colour per triangle.
+  const coloured = surface('#ffffff', true);
+  coloured.material.vertexColors=true;
   const hinges = [line('#687984', size * 0.004), line('#687984', size * 0.004), line('#687984', size * 0.004)];
   const freeEdges = [line('#637985', size * 0.002), line('#7e8d97', size * 0.002)];
   const overlay = panels.map(() => {
@@ -200,6 +213,8 @@ async function start() {
     ['bird_head','H · bird beak tip'], ['tail_fold','T · tail, where the strip folds onto the top-page tab'],
     ['body_fold','B · body fold, the front of the body segment'], ['square_centre','X · centre of the X-square'],
     ['far_wing_tip','WF · far wing tip'], ['near_wing_tip','WN · near wing tip'],
+    ['house_front_corner','HF · house front corner, on the spine'], ['roof_apex_front','RA · roof apex, top of the front hip'],
+    ['chimney_top','CT · chimney top centre'], ['smoke_centre','S · smoke cloud centre'], ['tab_end','TB · smoke tab end'],
   ].map(([key, name]) => {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(size * 0.009, 16, 12),
       new THREE.MeshBasicMaterial({ color: '#52616b' }));
@@ -227,12 +242,19 @@ async function start() {
   document.querySelector('#geometry').textContent =
     `a = ${g.attachment_length_m} m · h = ${g.ridge_length_m} m · β = ${g.crease_angle_deg}°`;
   const slider = document.querySelector('#angle');
+  // House smoke tab: the slider holds the fraction of the travel pushed in.
+  const tabControls=document.querySelector('#tab-controls'),tabSlider=document.querySelector('#tab-push');
+  const tabPush=()=>Number(tabSlider.value)*smokeTravel(houseConfig.geometry);
+  const showTab=()=>document.querySelector('#tab-value').textContent=`${(tabPush()*1000).toFixed(1)} mm`;
+  tabSlider.addEventListener('input',()=>{showTab();update(Number(exact.value));});
+  showTab();
   const exact = document.querySelector('#exact-angle');
   let generation=0, currentReport=null, butterflyClosed=false;
   const pageRay=new THREE.Raycaster();
   function applyVisibility() {
     panels.forEach(mesh=>mesh.visible=!butterflyClosed);
     wings.forEach(mesh=>mesh.visible=!butterflyClosed);
+    coloured.visible=!butterflyClosed;
     curves.forEach(mesh=>mesh.visible=!butterflyClosed);
     boxFolds.visible=tabs.visible=!butterflyClosed&&boxLike(geometrySelector.value);
     overlay.forEach(mesh=>mesh.visible=!butterflyClosed&&document.querySelector('#reference-overlay').checked);
@@ -249,7 +271,7 @@ async function start() {
   const creaseControls=document.querySelector('#crease-controls');
   const creaseReadout=document.querySelector('#crease-stiffness');
   const creasePresets=[0,0.00003,0.0001,0.0003,0.001];
-  const creasePreset={triangle:0,butterfly:0,boxes:0,pyramid:0,eiffel:0,fins:0};
+  const creasePreset={triangle:0,butterfly:0,boxes:0,pyramid:0,eiffel:0,fins:0,house:0};
   const resolutionSelector=document.querySelector('#resolution');
   const butterflyFlexible=()=>geometrySelector.value==='butterfly'&&modelMode.value==='flexible';
   const butterflySupported=()=>supportsButterflyCrease(Number(resolutionSelector.value),butterflyConfig.mounting);
@@ -257,9 +279,9 @@ async function start() {
   const creaseActive=()=>modelMode.value==='flexible'&&(geometrySelector.value!=='butterfly'||butterflySupported());
   // Box-like models compare every corner-fold opening. The arcs feature item 3
   // (box 3, the long top, or the pyramid's top cube), or the tallest middle fin.
-  const featuredIndex=()=>geometrySelector.value==='fins'?finsConfig.geometry.fins.length>>1:2;
+  const featuredIndex=()=>geometrySelector.value==='fins'?finsConfig.geometry.fins.length>>1:geometrySelector.value==='house'?0:2;
   const measureCrease=(mesh,positions)=>mesh.corner_probes?measureCornerOpenings(mesh,positions):measureTipDihedral(mesh,positions);
-  const rowLabel=b=>geometrySelector.value==='fins'?`Fin ${b+1}`:geometrySelector.value==='eiffel'?['Base corner','Second platform corner','Fin crossing'][b]
+  const rowLabel=b=>geometrySelector.value==='house'?['House front corner','House back corner','Front roof hip','Back roof hip','Backdrop ridge'][b]:geometrySelector.value==='fins'?`Fin ${b+1}`:geometrySelector.value==='eiffel'?['Base corner','Second platform corner','Fin crossing'][b]
     :geometrySelector.value==='pyramid'?['Left cube','Right cube','Top cube','Back cube'][b]:`Box ${b+1}`;
   const featured=value=>Array.isArray(value)?value[featuredIndex()]:value;
   const boxRows=document.querySelector('#crease-box-values');
@@ -279,7 +301,7 @@ async function start() {
     comparisonValues[1].textContent=disabled?'Disabled':format(mainOn);
     comparisonValues[2].textContent=signed(difference(mainOff,mainOn));
     comparisonArcs.forEach((arc,i)=>arc.setAttribute('d',dihedralArc(i===0?mainOff??null:disabled?null:mainOn??null,45+90*i)));
-    const boxes=['boxes','pyramid','eiffel','fins'].includes(geometrySelector.value);
+    const boxes=['boxes','pyramid','eiffel','fins','house'].includes(geometrySelector.value);
     boxRows.hidden=!boxes;
     const count=Math.max(Array.isArray(off)?off.length:0,Array.isArray(on)?on.length:0);
     if(boxes) boxRows.replaceChildren(...Array.from({length:count},(_,b)=>{
@@ -310,14 +332,24 @@ async function start() {
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
   function renderMesh(mesh,positions) {
     const points=Array.from({length:positions.length/3},(_,i)=>positions.slice(i*3,i*3+3));
-    panels.forEach((panel,i)=>setSurface(panel,points,mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids)));
+    panels.forEach((panel,i)=>setSurface(panel,points,mesh.triangles.filter(t=>t.panel===i&&!t.color).flatMap(t=>t.ids)));
     wings.forEach((wing,i)=>setSurface(wing,points,mesh.triangles.filter(t=>t.panel===i+3).flatMap(t=>t.ids)));
-    setSurface(tabs,points,mesh.triangles.filter(t=>t.panel===2).flatMap(t=>t.ids));
+    setSurface(tabs,points,mesh.triangles.filter(t=>t.panel===2&&!t.color).flatMap(t=>t.ids));
+    // Each coloured triangle gets its own vertices, so colours stay flat where
+    // welded panels of different colours meet (the flexible house).
+    const paint=mesh.triangles.filter(t=>t.color),corners=paint.flatMap(t=>t.ids.map(id=>points[id]));
+    setSurface(coloured,corners,corners.map((_,i)=>i));
+    const colours=new Float32Array(corners.length*3),c=new THREE.Color();
+    paint.forEach((t,i)=>{c.set(t.color);for(let k=0;k<3;k++)colours.set([c.r,c.g,c.b],(3*i+k)*3);});
+    coloured.geometry.setAttribute('color',new THREE.BufferAttribute(colours,3));
     const p=sampleMarkers(mesh,positions);
     [p.left_wing_tip,p.right_wing_tip].forEach((tip,i)=>{hinges[i].visible=mesh.geometry_type==='triangle';if(hinges[i].visible)setLine(hinges[i],p.spine_origin,tip);});
     hinges[2].visible=false;freeEdges.forEach(edge=>edge.visible=false);
     setCurve(curves[0],mesh.ridge,positions);
     curves.slice(1).forEach((curve,side)=>setCurve(curve,mesh.free_boundaries[side]??[],positions));
+    // The house's smoke strip is hidden under the page and inside the wall:
+    // draw it on top, as an x-ray line.
+    curves[1].material.depthTest=mesh.geometry_type!=='house';curves[1].renderOrder=mesh.geometry_type==='house'?2:0;
     if(mesh.corner_edges) {
       // Each fold is a polyline through its mesh vertices so bent folds stay attached.
       const folds=[...mesh.attachment_edges,...mesh.corner_edges].flatMap(ids=>ids.slice(1).flatMap((id,i)=>[ids[i],id]));
@@ -346,16 +378,20 @@ async function start() {
     creaseReadout.value=`${stiffness} N/rad²`;
     butterflyCreaseNote.hidden=!butterflyFlexible()&&!boxesFlexible();
     const boxes=boxLike(geometryType);
-    document.querySelector('#crease-comparison-title').textContent=geometryType==='fins'
+    document.querySelector('#crease-comparison-title').textContent=geometryType==='house'
+      ?'House front-corner opening · mid-height (rigid = rhombus angle, rest 90° at 180°)'
+      :geometryType==='fins'
       ?`Fin ${featuredIndex()+1} ridge opening · mid-height (rigid: set by its glue and ridge angles, rest at 180°)`
       :geometryType==='eiffel'
       ?'Fin crossing · front quadrant below the third level (rigid = rhombus angle, rest 90° at 180°)'
       :geometryType==='pyramid'
       ?'Top cube front-corner opening · mid-height (rigid = rhombus angle, rest 90° at 180°)'
       :boxes?`Box ${featuredIndex()+1} corner-fold opening · mid-span (rigid = book angle, rest 90°)`:'Tip-adjacent O–C ridge dihedral';
-    comparison.setAttribute('aria-label',geometryType==='fins'?'Fin ridge openings':geometryType==='eiffel'?'Tower fold openings':geometryType==='pyramid'?'Cube front-corner openings':boxes?'Box corner-fold openings':'Tip-adjacent ridge dihedral');
+    comparison.setAttribute('aria-label',geometryType==='house'?'House, roof and backdrop fold openings':geometryType==='fins'?'Fin ridge openings':geometryType==='eiffel'?'Tower fold openings':geometryType==='pyramid'?'Cube front-corner openings':boxes?'Box corner-fold openings':'Tip-adjacent ridge dihedral');
     document.querySelector('#crease-controls-label').textContent=boxes?'Fold crease stiffness':'Ridge crease stiffness';
-    if(boxesFlexible()&&geometryType==='fins') {
+    if(boxesFlexible()&&geometryType==='house') {
+      butterflyCreaseNote.textContent='Experimental house crease response · springs on wall and chimney corners, eaves, hips, glue hinges and the backdrop · roof halves separate · smoke and tab not modelled · rest at 180° · Uncalibrated numerical model';
+    } else if(boxesFlexible()&&geometryType==='fins') {
       butterflyCreaseNote.textContent='Experimental fin crease response · springs on every ridge and glue hinge · rest at 180° · Uncalibrated numerical model';
     } else if(boxesFlexible()&&geometryType==='eiffel') {
       butterflyCreaseNote.textContent='Experimental tower crease response · springs on tube and platform corners, fin glue joints and feet · frictionless fin slot · rest at 180° · Uncalibrated numerical model';
@@ -376,14 +412,17 @@ async function start() {
       const resolution=Number(resolutionSelector.value);
       const activeConfig=configs[geometryType];
       const activeGeometry=activeConfig.geometry;
-      document.querySelector('#legend-left').textContent=geometryType==='fins'?'Left fin halves':geometryType==='bird'?'Bird body and strip':geometryType==='eiffel'?'Walls and fins A':geometryType==='pyramid'?'Cube faces A':geometryType==='boxes'?'Box tops':'Left wing';
-      document.querySelector('#legend-right').textContent=geometryType==='fins'?'Right fin halves':geometryType==='bird'?'X-square sides':geometryType==='eiffel'?'Walls and fins B':geometryType==='pyramid'?'Cube faces B':geometryType==='boxes'?'Box fronts':'Right wing';
-      document.querySelector('#fold-description').textContent=geometryType==='fins'?'Fin ridges (mountain) · half-bases glued in a V across the spine':geometryType==='bird'?'Strip folds and X-square creases (wings and their tucks in sand) · tabs glued to both pages':geometryType==='eiffel'?'Tube and platform corners, fin joints and slot · feet glued on 45° lines':geometryType==='pyramid'?'Tube folds · page hinges under the outer front faces':geometryType==='boxes'?'Parallel folds · page attachments & box corners':geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
+      tabControls.hidden=geometryType!=='house'||modelMode.value==='flexible';
+      document.querySelector('#legend-left').textContent=geometryType==='house'?'House, roof and chimney (printed colours)':geometryType==='fins'?'Left fin halves':geometryType==='bird'?'Bird body and strip':geometryType==='eiffel'?'Walls and fins A':geometryType==='pyramid'?'Cube faces A':geometryType==='boxes'?'Box tops':'Left wing';
+      document.querySelector('#legend-right').textContent=geometryType==='house'?'Backdrop of trees, bushes and fence; smoke on its strip':geometryType==='fins'?'Right fin halves':geometryType==='bird'?'X-square sides':geometryType==='eiffel'?'Walls and fins B':geometryType==='pyramid'?'Cube faces B':geometryType==='boxes'?'Box fronts':'Right wing';
+      document.querySelector('#fold-description').textContent=geometryType==='house'?'Wall corners, eaves and hips · front walls and backdrop glued on 45° lines · hidden smoke strip':geometryType==='fins'?'Fin ridges (mountain) · half-bases glued in a V across the spine':geometryType==='bird'?'Strip folds and X-square creases (wings and their tucks in sand) · tabs glued to both pages':geometryType==='eiffel'?'Tube and platform corners, fin joints and slot · feet glued on 45° lines':geometryType==='pyramid'?'Tube folds · page hinges under the outer front faces':geometryType==='boxes'?'Parallel folds · page attachments & box corners':geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
       // "a–b" from first to last value, or one value when they all agree.
       const range=values=>values.every(v=>v===values[0])?`${values[0]}`:`${values[0]}–${values.at(-1)}`;
       const solverSettings={...defaultSolver,...activeConfig.solver_settings};
       document.querySelector('#solver-notes').textContent=`ν = 0.3 · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. No contact or self-intersection handling.`;
-      document.querySelector('#geometry').textContent=geometryType==='bird'
+      document.querySelector('#geometry').textContent=geometryType==='house'
+        ?`House: s = ${activeGeometry.house.side_m} m · walls ${activeGeometry.house.wall_height_m} m · roof ${activeGeometry.house.roof_height_m} m · chimney ${activeGeometry.chimney.width_m} m, ${activeGeometry.chimney.height_above_eave_m} m above the eaves · smoke travel ${(smokeTravel(activeGeometry)*1000).toFixed(0)} mm`
+        :geometryType==='bird'
         ?`Bird: strip ${activeGeometry.strip_width_m} m wide · body segment ${activeGeometry.body_m} m · X-square ${activeGeometry.strip_width_m} m · link ${activeGeometry.link_m} m · open body height ${activeGeometry.open_body_height_m} m · bottom page fixed`
         :geometryType==='fins'
         ?`Fins: ${activeGeometry.fins.length} hollow triangles · half-bases ${range(activeGeometry.fins.map(f=>f.half_base_m??activeGeometry.half_base_m))} m · heights ${Math.min(...activeGeometry.fins.map(f=>f.height_m))}–${Math.max(...activeGeometry.fins.map(f=>f.height_m))} m · glue angles ${range(activeGeometry.fins.map(f=>f.glue_angle_deg??activeGeometry.glue_angle_deg))}° · ridge angles ${range(activeGeometry.fins.map(f=>f.ridge_angle_deg??activeGeometry.ridge_angle_deg))}° · band ${activeGeometry.band_m} m`
@@ -394,7 +433,9 @@ async function start() {
         :geometryType==='boxes'
         ?activeGeometry.boxes.map((box,i)=>`Box ${i+1}: w = ${box.width_m} m · H = ${box.height_m} m · D = ${box.depth_m} m`).join(' · ')
         :`a = ${activeGeometry.attachment_length_m} m · h = ${activeGeometry.ridge_length_m} m · β = ${activeGeometry.crease_angle_deg}°`;
-      const mesh=buildMesh(activeConfig,angle,resolution,geometryType);
+      // Rigid house: the coloured, printed model with the smoke tab. Flexible:
+      // the paper mesh only.
+      const mesh=geometryType==='house'&&modelMode.value!=='flexible'?houseMesh({...activeConfig,tab_push_m:tabPush()},angle):buildMesh(activeConfig,angle,resolution,geometryType);
       const material={...defaultMaterial,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
         bending_stiffness_N_m:Number(document.querySelector('#bending').value),stretching_modulus_N_m:Number(document.querySelector('#stretching').value)};
       const activeMaterial=stiffness?{...material,crease_stiffness_N_rad2:stiffness}:material;
@@ -454,11 +495,17 @@ async function start() {
       if(token!==generation)return;
       currentReport=makeReport(activeConfig,angle,mesh,activeMaterial,solverSettings,result,computationMs,gravity);
       if(!flexible) {
-        currentReport.model=mesh.mounting==='waterbomb_strip_bird'?'rigid_waterbomb_strip_bird':mesh.mounting==='hollow_fins'?'rigid_hollow_fins':mesh.mounting==='eiffel_lattice'?'rigid_eiffel_lattice':mesh.mounting==='box_pyramid'?'rigid_box_pyramid':mesh.mounting==='parallel_fold'?'rigid_parallel_fold':mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
+        currentReport.model=mesh.mounting==='house_smoke_tab'?'rigid_house_smoke_tab':mesh.mounting==='waterbomb_strip_bird'?'rigid_waterbomb_strip_bird':mesh.mounting==='hollow_fins'?'rigid_hollow_fins':mesh.mounting==='eiffel_lattice'?'rigid_eiffel_lattice':mesh.mounting==='box_pyramid'?'rigid_box_pyramid':mesh.mounting==='parallel_fold'?'rigid_parallel_fold':mesh.mounting!=='raised_vfold'?'rigid_body_supported_wings':'rigid_ideal_hinges';currentReport.material={};currentReport.solver_settings=null;
         currentReport.convergence={converged:null,reason:'not_applicable_prescribed_geometry',iterations:0,residual_N_m2:null};
-        solverStatus.textContent=butterflyClosed?`Closed book · ${displayName[geometryType]} concealed (display only)`:mesh.mounting==='waterbomb_strip_bird'?'Flapping bird · rigid strip with a waterbomb X-square on a fold schedule fitted to the reference photos (bottom page fixed, top page at the book angle)':mesh.mounting==='hollow_fins'?'Hollow fins · rigid V-fold halves turn about their glue lines (fanned row, standing at 180°)':mesh.mounting==='eiffel_lattice'?'Eiffel Tower · rigid walls and fins follow the 45° hinge linkage (square at 180°)':mesh.mounting==='box_pyramid'?'Box pyramid · rigid faces follow the prism linkage (square cubes at 180°)':mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
+        solverStatus.textContent=butterflyClosed?`Closed book · ${displayName[geometryType]} concealed (display only)`:mesh.mounting==='house_smoke_tab'?`House · rigid box, roof and backdrop on 45° V-folds (standing at 180°) · tab pushed in ${(tabPush()*1000).toFixed(1)} mm lifts the smoke ${(tabPush()*1000).toFixed(1)} mm`:mesh.mounting==='waterbomb_strip_bird'?'Flapping bird · rigid strip with a waterbomb X-square on a fold schedule fitted to the reference photos (bottom page fixed, top page at the book angle)':mesh.mounting==='hollow_fins'?'Hollow fins · rigid V-fold halves turn about their glue lines (fanned row, standing at 180°)':mesh.mounting==='eiffel_lattice'?'Eiffel Tower · rigid walls and fins follow the 45° hinge linkage (square at 180°)':mesh.mounting==='box_pyramid'?'Box pyramid · rigid faces follow the prism linkage (square cubes at 180°)':mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
       } else {
         solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
+      }
+      if(mesh.mounting==='house_smoke_tab'&&!butterflyClosed) {
+        // The house's vertical tips toward the front edge as the book closes,
+        // so a raised cloud can poke past it: the tab should be pulled first.
+        const front=Math.min(...mesh.triangles.filter(t=>t.kind==='smoke').flatMap(t=>t.ids.map(id=>mesh.reference[id*3+1])));
+        if(front<-0.035)solverStatus.textContent+=` · Smoke pokes ${((-0.035-front)*1000).toFixed(1)} mm past the front edge: pull the tab before closing`;
       }
       if(creaseOn)solverStatus.textContent='Crease ON: '+solverStatus.textContent;
       if(butterflyClosed&&flexible)solverStatus.textContent=`Closed-book display · ${displayName[geometryType]} concealed. `+solverStatus.textContent;
@@ -555,6 +602,14 @@ async function start() {
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey) return;
     if(event.composedPath().some(node=>node.isContentEditable||node.matches?.('input, textarea, select, button, a, summary'))) return;
+    if(geometrySelector.value==='house'&&(event.key==='ArrowUp'||event.key==='ArrowDown')) {
+      // Push or pull the smoke tab by a tenth of its travel (Shift: a fiftieth).
+      event.preventDefault();
+      const step=(event.shiftKey?0.02:0.1)*(event.key==='ArrowUp'?1:-1);
+      tabSlider.value=Math.max(0,Math.min(1,Number(tabSlider.value)+step));
+      showTab();update(Number(exact.value));
+      return;
+    }
     const angle=Number(slider.value);
     const folded=foldKeyAngle(angle,event.key,event.shiftKey);
     if(folded!==null) {

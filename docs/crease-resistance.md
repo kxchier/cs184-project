@@ -71,3 +71,17 @@ close the ridges slightly, because the glue hinges carry most of the spring
 energy. Only n = 2 meets the standard force tolerance; n = 4 is reported at a
 relaxed 0.01 N/m² and flagged. See the
 [fin crease results](../results/crease-resistance/fins-cr1/README.md).
+
+## House
+
+The house mesh is the paper of the house, roof, chimney and backdrop; the
+smoke, its strip and the tab are not modelled, and the two roof halves are
+separate along the side hips. Springs act on every segment of the wall and
+chimney corners, eaves, front and back hips, the front walls' glue hinges, and
+the backdrop's ridge and glue hinges, with per-segment `rest_rad` from the 180°
+pose. The comparison panel shows the house's front-corner opening in the arcs
+and five folds in the rows (both house corners, both roof hips, the backdrop
+ridge). The springs open the house corners and the hips toward their 180°
+rest and close the backdrop ridge slightly, as for the fins. All runs at
+n = 2, 4 and 8 meet the standard force tolerance. See the
+[house crease results](../results/crease-resistance/house-cr1/README.md).

@@ -15,14 +15,15 @@ npm start
 ```
 
 Open [localhost:8000](http://127.0.0.1:8000); stop with Ctrl+C.
-Drag to orbit, scroll to zoom. Choose triangular, butterfly, parallel-fold box, box pyramid, Eiffel Tower, hollow fins or flapping bird geometry, set an exact angle, select rigid/flexible, and
+Drag to orbit, scroll to zoom. Choose triangular, butterfly, parallel-fold box, box pyramid, Eiffel Tower, hollow fins, flapping bird or house geometry, set an exact angle, select rigid/flexible, and
 optionally show the rigid overlay. Expand material settings to change mass per
 area, bending stiffness, stretching modulus, mesh resolution or gravity.
 The status reports convergence or failure; JSON/CSV export the current result.
 Use the left and right arrow keys to fold by 5° or hold Shift for 1°.
-For Triangle Flexible, Butterfly Flexible (`n=2` only for Butterfly), Boxes Flexible, Box pyramid Flexible, Eiffel Tower Flexible or Hollow fins Flexible,
+For the house, the Smoke tab slider (or the up and down arrow keys) pushes the tab in.
+For Triangle Flexible, Butterfly Flexible (`n=2` only for Butterfly), Boxes Flexible, Box pyramid Flexible, Eiffel Tower Flexible, Hollow fins Flexible or House Flexible,
 use `[` and `]` to change crease stiffness and `0` to reset it. The comparison shows the
-signed tip-adjacent ridge angles (corner-fold openings for Boxes, the pyramid and the tower; ridge openings for the fins) with the
+signed tip-adjacent ridge angles (corner-fold openings for Boxes, the pyramid and the tower; ridge openings for the fins; corner, hip and ridge openings for the house) with the
 crease OFF and ON, plus ON minus OFF.
 Here `n` is the number of subdivisions per mesh edge. Higher Butterfly
 resolutions do not support the crease comparison.
@@ -93,3 +94,12 @@ glued across both pages, after the photos in `references/bird`. An X-square
 creased on its diagonals folds like a waterbomb: opening the book sweeps the
 wings out toward the head, and closing it tucks them inside. The viewer keeps the bottom page flat and turns only
 the top page. The bird is rigid-only; selecting it opens the book to 150°.
+
+The [house notes](docs/house.md) describe a closed box house with a pyramid roof
+and a chimney, standing with its front corner on the spine, after a reference
+photo, with trees, bushes and a fence on a backdrop behind it. It is the only
+model with a moving part: a tab at the right page's front edge pushes a hidden
+strip that lifts the smoke straight up out of the chimney. It stands up at
+180° and folds flat. Flexible mode solves its paper (house, roof, chimney and
+backdrop) without the smoke and tab; selecting it opens the book to 180° and
+loads the stiffer D=0.0005 N·m preset.
