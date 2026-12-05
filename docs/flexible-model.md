@@ -134,9 +134,11 @@ checks of mesh resolution, starting shapes, and page crossings.
 
 ## Limits
 
-There is no contact or intersection detection. Panels can pass through the
-pages or each other, especially at extreme angles or soft settings. A converged
-solve does not mean the shape is free of intersections.
+The flexible solve constrains free vertices to the interior half-spaces of
+both page planes. Contact is frictionless and the planes extend past the
+rendered page edges. The reported residual uses the projected gradient so a
+panel can converge while pressing against a page. Panel self-contact is unchecked.
+The archived soft 150° study predates this constraint.
 
 The model also leaves out thickness, grain direction, plasticity, time-dependent
 material behavior, crease resistance, friction, page bending, and glue flexibility.

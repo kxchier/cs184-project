@@ -52,9 +52,10 @@ test('Butterfly n=2 OFF and ON reproduce all saved converged cases',()=>{
       const report=makeReport(config,angle,mesh,{...material,crease_stiffness_N_rad2:stiffness},settings,result,0);
       assert.equal(JSON.parse(JSON.stringify(report)).material.crease_stiffness_N_rad2,stiffness);
       const [header,...rows]=reportCSV([report]).trimEnd().split('\n');
-      assert.ok(header.endsWith(',"crease_stiffness_N_rad2"'));
+      const creaseColumn=header.split(',').indexOf('"crease_stiffness_N_rad2"');
+      assert.ok(creaseColumn>=0);
       assert.equal(rows.length,report.landmarks.length);
-      assert.ok(rows.every(row=>row.endsWith(`,"${stiffness}"`)));
+      assert.ok(rows.every(row=>Array.from(row.matchAll(/"((?:[^"]|"")*)"(?:,|$)/g),field=>field[1])[creaseColumn]===String(stiffness)));
       assert.equal(result.reason,expected.solver_status);
       assert.equal(result.iterations,expected.iterations);
       near(result.residual_N_m2,expected.force_residual_N_m2,1e-10);

@@ -1,3 +1,4 @@
+import { materialPresets } from './materials.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -20,6 +21,9 @@ async function start() {
   validate(butterflyConfig);
   const g = config.geometry;
   const size = Math.max(g.attachment_length_m, g.ridge_length_m);
+  // Separate the rendered paper from the page at contact, even when both
+  // surfaces have exactly the same simulation coordinates.
+  const panelDisplayLift = size * 0.0015;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#ffffff');
   const camera = new THREE.PerspectiveCamera(42, 1, size / 100, size * 100);
@@ -95,7 +99,10 @@ async function start() {
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
   }
   const pages = [surface('#e4e8eb'), surface('#edf0f2')];
-  const panels = [surface('#879ca6', true), surface('#b3bdc4', true)];
+  const triangleColors = ['#879ca6', '#b3bdc4'];
+  const butterflyColors = ['#d34a16', '#e98125'];
+  const panels = triangleColors.map(color => surface(color, true));
+  const wingSwatches = [document.querySelector('.legend .left'), document.querySelector('.legend .right')];
   const hinges = [line('#687984', size * 0.004), line('#687984', size * 0.004), line('#687984', size * 0.004)];
   const freeEdges = [line('#637985', size * 0.002), line('#7e8d97', size * 0.002)];
   const overlay = panels.map(() => {
@@ -166,6 +173,9 @@ async function start() {
   }
   const modelMode=document.querySelector('#model-mode');
   const geometrySelector=document.querySelector('#geometry-type');
+  const attachmentControls = document.querySelector('#triangle-attachment-controls');
+  const attachmentAngle = document.querySelector('#attachment-angle');
+  attachmentAngle.value = String(config.geometry.crease_angle_deg);
   const creaseControls=document.querySelector('#crease-controls');
   const creaseReadout=document.querySelector('#crease-stiffness');
   const creasePresets=[0,0.00003,0.0001,0.0003,0.001];
@@ -210,19 +220,26 @@ async function start() {
   const solverStatus=document.querySelector('#solver-status');
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
   function renderMesh(mesh,positions) {
-    const points=Array.from({length:positions.length/3},(_,i)=>positions.slice(i*3,i*3+3));
-    panels.forEach((panel,i)=>setSurface(panel,points,mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids)));
+    const displayPositions = positions.map((value, index) => index % 3 === 2 ? value + panelDisplayLift : value);
+    const points=Array.from({length:positions.length/3},(_,i)=>displayPositions.slice(i*3,i*3+3));
+    const colors = mesh.geometry_type === 'butterfly' ? butterflyColors : triangleColors;
+    panels.forEach((panel, i) => {
+      panel.material.color.set(colors[i]);
+      wingSwatches[i].style.backgroundColor = colors[i];
+      setSurface(panel, points, mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids));
+    });
     const p=sampleMarkers(mesh,positions);
     [p.left_wing_tip,p.right_wing_tip].forEach((tip,i)=>{hinges[i].visible=mesh.geometry_type==='triangle';if(hinges[i].visible)setLine(hinges[i],p.spine_origin,tip);});
     hinges[2].visible=false;freeEdges.forEach(edge=>edge.visible=false);
-    setCurve(curves[0],mesh.ridge,positions);
-    mesh.free_boundaries.forEach((ids,side)=>setCurve(curves[side+1],ids,positions));
+    setCurve(curves[0],mesh.ridge,displayPositions);
+    mesh.free_boundaries.forEach((ids,side)=>setCurve(curves[side+1],ids,displayPositions));
     for(const landmark of landmarks) {
       const {key,marker,row}=landmark;
       landmark.available=Boolean(p[key]);
       marker.visible=Boolean(p[key]);row.hidden=!p[key];
       if(!p[key])continue;
       marker.position.set(...p[key]);
+      marker.position.z += panelDisplayLift;
       p[key].forEach((v,i)=>row.cells[i+1].textContent=v.toFixed(5));
     }
   }
@@ -235,6 +252,7 @@ async function start() {
     const compare=creaseActive();
     comparison.hidden=creaseControls.hidden=!compare;
     const geometryType=geometrySelector.value;
+    attachmentControls.hidden = geometryType !== 'triangle';
     const stiffness=compare?creasePresets[creasePreset[geometryType]]:0;
     creaseReadout.value=`${stiffness} N/rad²`;
     butterflyCreaseNote.hidden=!butterflyFlexible();
@@ -249,14 +267,17 @@ async function start() {
     if(compare)showComparison('Comparison pending…');
     try {
       const resolution=Number(resolutionSelector.value);
-      const activeConfig=geometryType==='butterfly'?butterflyConfig:config;
+      const activeConfig = geometryType === 'butterfly' ? butterflyConfig : {
+        ...config,
+        geometry: { ...config.geometry, crease_angle_deg: Number(attachmentAngle.value) },
+      };
       const activeGeometry=activeConfig.geometry;
       document.querySelector('#fold-description').textContent=geometryType==='butterfly'?'Body crease O–C · narrow root support':'Hinges O–L, O–R, O–C';
       const solverSettings={...defaultSolver,...activeConfig.solver_settings};
-      document.querySelector('#solver-notes').textContent=`ν = 0.3 · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. No contact or self-intersection handling.`;
+      document.querySelector('#solver-notes').textContent=`${materialPreset.poisson_ratio ?? defaultMaterial.poisson_ratio} Poisson ratio · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. Page contact enabled. Self-intersection is unchecked.`;
       document.querySelector('#geometry').textContent=`a = ${activeGeometry.attachment_length_m} m · h = ${activeGeometry.ridge_length_m} m · β = ${activeGeometry.crease_angle_deg}°`;
       const mesh=buildMesh(activeConfig,angle,resolution,geometryType);
-      const material={...defaultMaterial,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
+      const material={...defaultMaterial,...materialPreset,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
         bending_stiffness_N_m:Number(document.querySelector('#bending').value),stretching_modulus_N_m:Number(document.querySelector('#stretching').value)};
       const activeMaterial=stiffness?{...material,crease_stiffness_N_rad2:stiffness}:material;
       const gravity=document.querySelector('#gravity').checked?[0,0,-9.81]:[0,0,0];
@@ -312,7 +333,7 @@ async function start() {
         currentReport.convergence={converged:null,reason:'not_applicable_prescribed_geometry',iterations:0,residual_N_m2:null};
         solverStatus.textContent=butterflyClosed?'Closed book · butterfly concealed (display only)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
       } else {
-        solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
+        solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated · page contact enabled.`;
       }
       if(creaseOn)solverStatus.textContent='Crease ON: '+solverStatus.textContent;
       if(butterflyClosed&&flexible)solverStatus.textContent='Closed-book display · butterfly concealed. '+solverStatus.textContent;
@@ -371,17 +392,45 @@ async function start() {
       }
     }
   }
+  const presetSelector = document.querySelector('#material-preset');
+  let materialPreset = {};
+  const materialFields = {
+    mass: 'mass_per_area_kg_m2',
+    bending: 'bending_stiffness_N_m',
+    stretching: 'stretching_modulus_N_m',
+  };
+  function applyMaterialPreset(config) {
+    materialPreset = materialPresets[presetSelector.value] ??
+      (config === butterflyConfig ? materialPresets.cardstock : materialPresets.printer);
+    const material = materialPreset;
+    for (const [id, property] of Object.entries(materialFields)) {
+      document.getElementById(id).value = material[property];
+    }
+  }
+  presetSelector.addEventListener('change', () => {
+    if (materialPresets[presetSelector.value]?.membrane_model === 'neo_hookean') {
+      creasePreset[geometrySelector.value] = 0;
+    }
+    applyMaterialPreset(geometrySelector.value === 'butterfly' ? butterflyConfig : config);
+    update(Number(exact.value));
+  });
+  for (const id of Object.keys(materialFields)) {
+    document.getElementById(id).addEventListener('input', () => {
+      presetSelector.value = 'custom';
+      // Edited coefficients retain the chosen membrane law but no longer come from a thickness preset.
+      materialPreset = { membrane_model: materialPreset.membrane_model, poisson_ratio: materialPreset.poisson_ratio ?? defaultMaterial.poisson_ratio };
+    });
+  }
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
   document.querySelector('#geometry-type').addEventListener('change',()=>{
     const selected=document.querySelector('#geometry-type').value==='butterfly'?butterflyConfig:config;
     resolutionSelector.value=selected.mesh_resolution??4;
-    const preset={...defaultMaterial,...selected.material_defaults};
-    document.querySelector('#mass').value=preset.mass_per_area_kg_m2;
-    document.querySelector('#bending').value=preset.bending_stiffness_N_m;
-    document.querySelector('#stretching').value=preset.stretching_modulus_N_m;
+    if (presetSelector.value === 'custom') presetSelector.value = 'geometry';
+    applyMaterialPreset(selected);
     update(Number(exact.value));resetCamera();
   });
   document.querySelector('#reference-overlay').addEventListener('change',()=>applyVisibility());
+  attachmentAngle.addEventListener('change', () => update(Number(slider.value)));
   function download(format) {
     if(!currentReport)return;
     const blob=new Blob([format==='json'?JSON.stringify(currentReport,null,2):reportCSV([currentReport])],{type:format==='json'?'application/json':'text/csv'});
@@ -422,6 +471,7 @@ async function start() {
     creasePreset[geometry]=next;
     update(Number(slider.value));
   });
+  applyMaterialPreset(geometrySelector.value === 'butterfly' ? butterflyConfig : config);
   update(90);
   function resize() {
     const { width, height } = viewport.getBoundingClientRect();

@@ -7,7 +7,8 @@
     "test": "python3 -m unittest discover -s tests -v && node --test tests/*.test.js",
     "experiment": "node experiments/batch.mjs",
     "investigate": "node experiments/investigate-soft.mjs && node experiments/summarize-soft.mjs",
-    "butterfly-check": "node experiments/butterfly.mjs"
+    "butterfly-check": "node experiments/butterfly.mjs",
+    "material-check": "node experiments/materials.mjs"
   },
   "dependencies": {
     "three": "0.170.0"
