@@ -64,8 +64,8 @@ Run `npm run butterfly-check` for [angle and mesh checks](results/butterfly.md).
 The butterfly has a body support along the book spine and free, raised wings.
 Its default n=2 mesh keeps the preview manageable; n=4 is also available.
 Support angles are prescribed, not a calibrated model of mounting tabs.
-The geometry defaults are printer paper for the triangle and cardstock for the
-butterfly. Material values remain editable.
+The geometry defaults are printer paper for the triangle and the original
+body-supported material configuration for the butterfly. Material values remain editable.
 
 For the latex thickness sweep, choose a latex-like material in the viewer or
 run `npm run material-check`. See the [setup and results](docs/latex-experiment.md).

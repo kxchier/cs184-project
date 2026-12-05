@@ -480,7 +480,9 @@ async function start() {
   };
   function applyMaterialPreset(config) {
     materialPreset = materialPresets[presetSelector.value] ??
-      (config === butterflyConfig ? materialPresets.cardstock : materialPresets.printer);
+      (config === butterflyConfig
+        ? { ...defaultMaterial, ...config.material_defaults }
+        : materialPresets.printer);
     const material = materialPreset;
     for (const [id, property] of Object.entries(materialFields)) {
       document.getElementById(id).value = material[property];
