@@ -1,4 +1,6 @@
 import { materialPresets } from './materials.js';
+import { linkageCSV, linkageTravelM, solveLinkage } from './linkage.js';
+import { createLinkageView } from './linkage-view.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -32,7 +34,7 @@ async function start() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.domElement.setAttribute('aria-label', '3D book pages and V-fold wings');
+  renderer.domElement.setAttribute('aria-label', '3D book pages and pop-up mechanism');
   viewport.appendChild(renderer.domElement);
   const labels = new CSS2DRenderer();
   Object.assign(labels.domElement.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
@@ -42,7 +44,11 @@ async function start() {
   controls.minDistance = size * 0.5;
   controls.maxDistance = size * 15;
   function resetCamera() {
-    if(document.querySelector('#geometry-type').value==='butterfly') {
+    const geometry = document.querySelector('#geometry-type').value;
+    if (geometry === 'linkage') {
+      camera.position.set(size * 2.6, -size * 1.3, size * 2.5);
+      controls.target.set(0, size * 0.55, size * 0.25);
+    } else if(geometry==='butterfly') {
       camera.position.set(0,-size*1.6,size*4.5);
       controls.target.set(0,size*0.65,size*0.15);
     } else {
@@ -99,6 +105,18 @@ async function start() {
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
   }
   const pages = [surface('#e4e8eb'), surface('#edf0f2')];
+  const linkageView = createLinkageView(scene, surface, setSurface);
+  function renderPages(angle) {
+    const half = angle * Math.PI / 360;
+    for (const [i, sign] of [[0, -1], [1, 1]]) {
+      const x = sign * size * 1.3 * Math.sin(half), z = size * 1.3 * Math.cos(half);
+      const inner = [[0, -size * .35, 0], [x, -size * .35, z], [x, size * 1.45, z], [0, size * 1.45, 0]];
+      // The visible backing lies outside the modeled page surfaces.
+      const thickness = 0.001;
+      const outer = inner.map(p => [p[0] + sign * thickness * Math.cos(half), p[1], p[2] - thickness * Math.sin(half)]);
+      setSurface(pages[i], [...inner, ...outer], [0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);
+    }
+  }
   const triangleColors = ['#879ca6', '#b3bdc4'];
   const butterflyColors = ['#d34a16', '#e98125'];
   const panels = triangleColors.map(color => surface(color, true));
@@ -129,6 +147,10 @@ async function start() {
     ['left_interior', 'IL · left interior'], ['right_interior', 'IR · right interior'],
     ['left_free_midpoint', 'FL · left free midpoint'], ['right_free_midpoint', 'FR · right free midpoint'],
     ['left_outer_tip', 'BL · left butterfly tip'], ['right_outer_tip', 'BR · right butterfly tip'],
+    ['page_anchor', 'A · left page anchor'], ['slider_pin', 'S · slider pin'],
+    ['rocker_pivot', 'P · rocker pivot'], ['crank_pin', 'H · pushrod joint'], ['kite_center', 'K · kite centre'],
+    ['strip_midpoint', 'M · flexible strip midpoint'],
+    ['flyer_hinge', 'B · flyer hinge'],
   ].map(([key, name]) => {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(size * 0.009, 16, 12),
       new THREE.MeshBasicMaterial({ color: '#52616b' }));
@@ -141,7 +163,7 @@ async function start() {
     document.querySelector('#coordinates').appendChild(row);
     return { key, marker, row, tag };
   });
-  document.querySelector('#show-labels').addEventListener('change',event=>landmarks.forEach(({tag})=>tag.visible=event.target.checked));
+  const panelShowLabels = document.querySelector('#show-labels');
   // A small fixed-frame triad uses the same world axes as the exported data.
   const triadOrigin = new THREE.Vector3(-size * 1.2, -size * 0.4, 0);
   for (const [direction, color, name] of [
@@ -160,15 +182,20 @@ async function start() {
   let generation=0, currentReport=null, butterflyClosed=false;
   const pageRay=new THREE.Raycaster();
   function applyVisibility() {
-    panels.forEach(mesh=>mesh.visible=!butterflyClosed);
-    curves.forEach(mesh=>mesh.visible=!butterflyClosed);
-    overlay.forEach(mesh=>mesh.visible=!butterflyClosed&&document.querySelector('#reference-overlay').checked);
+    const showPanels = geometrySelector.value !== 'linkage' && !butterflyClosed;
+    panels.forEach(mesh=>mesh.visible=showPanels);
+    curves.forEach(mesh=>mesh.visible=showPanels);
+    overlay.forEach(mesh=>mesh.visible=showPanels&&document.querySelector('#reference-overlay').checked);
+    const linked = geometrySelector.value === 'linkage';
+    const showMarkers = !linked || (linkageView.group.visible && linkageShowLinks.checked);
+    const showTags = linked ? linkageShowLabels.checked : panelShowLabels.checked;
     for(const landmark of landmarks) {
       const target=landmark.marker.position;
       const ray=target.clone().sub(camera.position),distance=ray.length();
       pageRay.set(camera.position,ray.normalize());
       const occluded=pageRay.intersectObjects(pages,false).some(hit=>hit.distance<distance-0.00001);
-      landmark.marker.visible=landmark.available&&!butterflyClosed&&!occluded;
+      landmark.marker.visible=landmark.available&&showMarkers&&!butterflyClosed&&!occluded;
+      landmark.tag.visible = showTags;
     }
   }
   const modelMode=document.querySelector('#model-mode');
@@ -183,7 +210,7 @@ async function start() {
   const resolutionSelector=document.querySelector('#resolution');
   const butterflyFlexible=()=>geometrySelector.value==='butterfly'&&modelMode.value==='flexible';
   const butterflySupported=()=>supportsButterflyCrease(Number(resolutionSelector.value),butterflyConfig.mounting);
-  const creaseActive=()=>modelMode.value==='flexible'&&(geometrySelector.value==='triangle'||butterflySupported());
+  const creaseActive=()=>modelMode.value==='flexible'&&(geometrySelector.value==='triangle'||(butterflyFlexible()&&butterflySupported()));
   const butterflyCreaseNote=document.querySelector('#butterfly-crease-note');
   const comparison=document.querySelector('#crease-comparison');
   const comparisonStatus=document.querySelector('#crease-comparison-status');
@@ -219,6 +246,47 @@ async function start() {
     `${iteration} iterations · residual ${residual_N_m2.toExponential(2)} N/m²`;
   const solverStatus=document.querySelector('#solver-status');
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
+  const linkageControls = document.querySelector('#linkage-controls');
+  const linkageDrive = document.querySelector('#linkage-drive');
+  const linkageStrip = document.querySelector('#linkage-strip');
+  const linkageManual = document.querySelector('#linkage-manual');
+  const linkageTravel = document.querySelector('#linkage-travel');
+  const linkageShowLinks = document.querySelector('#linkage-show-links');
+  const linkageShowPath = document.querySelector('#linkage-show-path');
+  const linkageShowLabels = document.querySelector('#linkage-show-labels');
+  const foldKeysHint = document.querySelector('#fold-keys-hint');
+  const linkageReadout = document.querySelector('#linkage-readout');
+  const linkagePaperReadout = document.querySelector('#linkage-paper-readout');
+  const panelSections = ['panel-model-controls', 'material-settings', 'panel-legend-title', 'panel-legend',
+    'panel-label-control', 'panel-landmark-note', 'panel-limit-note'].map(id => document.getElementById(id));
+  linkageTravel.max = linkageTravelM * 1000;
+  for (const input of [linkageDrive, linkageTravel, linkageStrip, linkageShowLinks, linkageShowPath]) {
+    input.addEventListener(input === linkageTravel ? 'input' : 'change', () => update(Number(slider.value)));
+  }
+
+  function renderLinkage(angle, manual) {
+    const preset = linkageStrip.value === 'rigid' ? null : linkageStrip.value;
+    const pose = solveLinkage(angle, manual ? Number(linkageTravel.value) / 1000 : null, preset);
+    const { kite_height_above_page_m: height, slider_travel_m: travel, rocker_angle_deg: rotation,
+      paper_strip: paper } = pose;
+    linkageView.render(pose, { showLinks: linkageShowLinks.checked, showPath: linkageShowPath.checked });
+    hinges.forEach(hinge => hinge.visible = false);
+    freeEdges.forEach(edge => edge.visible = false);
+    renderLandmarks(pose.landmarks_m);
+    linkageReadout.textContent = `${(1000 * travel).toFixed(1)} mm strip travel · ${rotation.toFixed(1)}° lever rotation · ${(1000 * height).toFixed(1)} mm above the page`;
+    linkagePaperReadout.hidden = !paper;
+    if (paper) {
+      const rigidHeight = 1000 * paper.rigid_reference_height_m;
+      linkagePaperReadout.textContent = `${(1000 * paper.bow_m).toFixed(1)} mm strip bow · ${rigidHeight.toFixed(1)} mm kite height with rigid strip`;
+    }
+    const description = paper ? 'Flexible push strip · uncalibrated' : 'Rigid linkage';
+    solverStatus.textContent = manual
+      ? `${description} · book held flat`
+      : `${description} · opening the pages drives the strip`;
+    document.querySelector('#geometry').textContent = '75 mm drive strip · 42 mm pushrod · 50 mm rocker';
+    return pose;
+  }
+
   function renderMesh(mesh,positions) {
     const displayPositions = positions.map((value, index) => index % 3 === 2 ? value + panelDisplayLift : value);
     const points=Array.from({length:positions.length/3},(_,i)=>displayPositions.slice(i*3,i*3+3));
@@ -233,6 +301,9 @@ async function start() {
     hinges[2].visible=false;freeEdges.forEach(edge=>edge.visible=false);
     setCurve(curves[0],mesh.ridge,displayPositions);
     mesh.free_boundaries.forEach((ids,side)=>setCurve(curves[side+1],ids,displayPositions));
+    renderLandmarks(p);
+  }
+  function renderLandmarks(p) {
     for(const landmark of landmarks) {
       const {key,marker,row}=landmark;
       landmark.available=Boolean(p[key]);
@@ -246,12 +317,22 @@ async function start() {
   async function update(angle) {
     clearTimeout(foldTimer);
     const token=++generation;
-    solverStatus.classList.remove('solving');
+    solverStatus.classList.remove('solving', 'unconverged');
     comparisonStatus.classList.remove('solving');
     currentReport=null;exports.forEach(button=>button.disabled=true);
     const compare=creaseActive();
     comparison.hidden=creaseControls.hidden=!compare;
     const geometryType=geometrySelector.value;
+    const linked = geometryType === 'linkage';
+    const manual = linked && linkageDrive.value === 'manual';
+    panelSections.forEach(section => section.hidden = linked);
+    linkageControls.hidden = document.querySelector('#linkage-landmark-note').hidden = !linked;
+    linkageManual.hidden = !manual;
+    linkageShowPath.disabled = manual;
+    slider.disabled = exact.disabled = foldKeysHint.hidden = manual;
+    if (manual) angle = 180;
+    linkageView.group.visible = false;
+    butterflyClosed = geometryType === 'butterfly' && angle <= 0.001;
     attachmentControls.hidden = geometryType !== 'triangle';
     const stiffness=compare?creasePresets[creasePreset[geometryType]]:0;
     creaseReadout.value=`${stiffness} N/rad²`;
@@ -266,6 +347,13 @@ async function start() {
     let convergedOn=null, cachedOffAngle=null;
     if(compare)showComparison('Comparison pending…');
     try {
+      renderPages(angle);
+      setBookAngle(angle);
+      if (linked) {
+        currentReport = renderLinkage(angle, manual);
+        exports.forEach(button => button.disabled = false);
+        return;
+      }
       const resolution=Number(resolutionSelector.value);
       const activeConfig = geometryType === 'butterfly' ? butterflyConfig : {
         ...config,
@@ -285,19 +373,10 @@ async function start() {
         const input=document.querySelector('#'+id);
         if(input.value===''||!input.validity.valid) throw Error('Enter valid material settings.');
       }
-      butterflyClosed=geometryType==='butterfly'&&angle<=0.001;
-      const half=angle*Math.PI/360;
-      for(const [i,sign] of [[0,-1],[1,1]]) {
-        const x=sign*size*1.3*Math.sin(half),z=size*1.3*Math.cos(half);
-        const inner=[[0,-size*.35,0],[x,-size*.35,z],[x,size*1.45,z],[0,size*1.45,0]];
-        // Visual backing is outside the book interior; simulation still uses ideal page planes.
-        const thickness=0.001;
-        const outer=inner.map(p=>[p[0]+sign*thickness*Math.cos(half),p[1],p[2]-thickness*Math.sin(half)]);
-        setSurface(pages[i],[...inner,...outer],[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);
+      for(let i=0;i<overlay.length;i++) {
         setSurface(overlay[i],Array.from({length:mesh.reference.length/3},(_,j)=>mesh.reference.slice(j*3,j*3+3)),mesh.triangles.filter(t=>t.panel===i).flatMap(t=>t.ids));
         overlay[i].visible=document.querySelector('#reference-overlay').checked;
       }
-      setBookAngle(angle);
       renderMesh(mesh,mesh.reference);
       let result={positions:mesh.reference,iterations:0,residual_N_m2:0,converged:true,reason:'prescribed_geometry'};
       const flexible=modelMode.value==='flexible';let computationMs=0;
@@ -423,18 +502,26 @@ async function start() {
   }
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
   document.querySelector('#geometry-type').addEventListener('change',()=>{
-    const selected=document.querySelector('#geometry-type').value==='butterfly'?butterflyConfig:config;
-    resolutionSelector.value=selected.mesh_resolution??4;
-    if (presetSelector.value === 'custom') presetSelector.value = 'geometry';
-    applyMaterialPreset(selected);
+    if (geometrySelector.value !== 'linkage') {
+      const selected = geometrySelector.value === 'butterfly' ? butterflyConfig : config;
+      resolutionSelector.value = selected.mesh_resolution ?? 4;
+      if (presetSelector.value === 'custom') presetSelector.value = 'geometry';
+      applyMaterialPreset(selected);
+    }
     update(Number(exact.value));resetCamera();
   });
   document.querySelector('#reference-overlay').addEventListener('change',()=>applyVisibility());
   attachmentAngle.addEventListener('change', () => update(Number(slider.value)));
   function download(format) {
     if(!currentReport)return;
-    const blob=new Blob([format==='json'?JSON.stringify(currentReport,null,2):reportCSV([currentReport])],{type:format==='json'?'application/json':'text/csv'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`vfold-${currentReport.geometry_type}-${modelMode.value}-${exact.value}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const linked = currentReport.geometry_type === 'linkage';
+    const data = format === 'json' ? JSON.stringify(currentReport, null, 2)
+      : linked ? linkageCSV(currentReport) : reportCSV([currentReport]);
+    const mode = linked
+      ? [currentReport.drive, currentReport.paper_strip?.preset ?? 'rigid'].join('-')
+      : modelMode.value;
+    const blob = new Blob([data], { type: format === 'json' ? 'application/json' : 'text/csv' });
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`vfold-${currentReport.geometry_type}-${mode}-${exact.value}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   exports[0].addEventListener('click',()=>download('json'));exports[1].addEventListener('click',()=>download('csv'));
   slider.addEventListener('input', () => update(Number(slider.value)));
@@ -446,7 +533,7 @@ async function start() {
     if(event.composedPath().some(node=>node.isContentEditable||node.matches?.('input, textarea, select, button, a, summary'))) return;
     const angle=Number(slider.value);
     const folded=foldKeyAngle(angle,event.key,event.shiftKey);
-    if(folded!==null) {
+    if(folded!==null && !slider.disabled) {
       event.preventDefault();
       if(folded===angle)return;
       ++generation;

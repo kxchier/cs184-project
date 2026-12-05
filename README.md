@@ -69,3 +69,6 @@ butterfly. Material values remain editable.
 
 For the latex thickness sweep, choose a latex-like material in the viewer or
 run `npm run material-check`. See the [setup and results](docs/latex-experiment.md).
+
+Choose **Kite · slider and lever** to try a [layered pop-up linkage](docs/linkage.md)
+driven by either the book opening or a manual pull tab.

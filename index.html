@@ -18,14 +18,16 @@
     </section>
     <aside>
       <label for="geometry-type">Geometry</label>
-      <select id="geometry-type"><option value="triangle">Triangular V-fold</option><option value="butterfly">Butterfly · raised wings</option></select>
+      <select id="geometry-type"><option value="triangle">Triangular V-fold</option><option value="butterfly">Butterfly · raised wings</option><option value="linkage">Kite · slider and lever</option></select>
       <div id="triangle-attachment-controls">
         <label for="attachment-angle">Attachment angle (β)</label>
         <select id="attachment-angle"><option value="30" selected>30°</option><option value="45">45°</option></select>
       </div>
-      <label for="model-mode">Model</label>
-      <select id="model-mode"><option value="rigid">Rigid geometric baseline</option><option value="flexible">Flexible panels under gravity</option></select>
-      <label class="check"><input id="reference-overlay" type="checkbox"> Show rigid reference</label>
+      <div id="panel-model-controls">
+        <label for="model-mode">Model</label>
+        <select id="model-mode"><option value="rigid">Rigid geometric baseline</option><option value="flexible">Flexible panels under gravity</option></select>
+        <label class="check"><input id="reference-overlay" type="checkbox"> Show rigid reference</label>
+      </div>
       <p id="solver-status" role="status">Rigid baseline · prescribed geometry</p>
       <p id="butterfly-crease-note" class="muted" hidden></p>
       <p id="crease-controls" hidden>
@@ -50,14 +52,39 @@
         </div>
       </section>
       <h2>Book opening</h2>
-      <p class="muted"><kbd>←</kbd> / <kbd>→</kbd> fold by 5° · hold Shift for 1°</p>
+      <p class="muted" id="fold-keys-hint"><kbd>←</kbd> / <kbd>→</kbd> fold by 5° · hold Shift for 1°</p>
       <label for="angle">Opening angle <output id="angle-value">90°</output></label>
       <input id="angle" type="range" min="0" max="180" step="any" value="90">
       <div class="endpoints"><span>0° closed</span><span>180° flat</span></div>
       <label class="exact" for="exact-angle">Exact angle (degrees)</label>
       <input id="exact-angle" type="number" min="0" max="180" step="any" value="90">
+      <section id="linkage-controls" aria-label="Linkage controls" hidden>
+        <h2>Kite linkage</h2>
+        <label for="linkage-drive">Actuation</label>
+        <select id="linkage-drive">
+          <option value="book">Opening the book</option>
+          <option value="manual">Pull tab by hand</option>
+        </select>
+        <div id="linkage-manual" hidden>
+          <label for="linkage-travel">Pull tab</label>
+          <input id="linkage-travel" type="range" min="0" max="36" step="0.1" value="0">
+        </div>
+        <label for="linkage-strip">Push strip</label>
+        <select id="linkage-strip">
+          <option value="rigid">Rigid reference</option>
+          <option value="tissue">Tissue paper</option>
+          <option value="printer">Printer paper</option>
+          <option value="cardstock">Cardstock</option>
+          <option value="latex-medium">Latex · 0.30 mm</option>
+        </select>
+        <label class="check"><input id="linkage-show-links" type="checkbox" checked> Show strips and joints</label>
+        <label class="check"><input id="linkage-show-labels" type="checkbox"> Label joints</label>
+        <label class="check"><input id="linkage-show-path" type="checkbox"> Trace the kite’s path</label>
+        <p id="linkage-readout" class="muted" aria-live="polite"></p>
+        <p id="linkage-paper-readout" class="muted" hidden></p>
+      </section>
       <button id="reset" type="button">Reset camera</button>
-      <details><summary>Material & solver settings</summary>
+      <details id="material-settings"><summary>Material & solver settings</summary>
         <label for="material-preset">Material preset</label>
         <select id="material-preset">
           <option value="geometry">Geometry default</option>
@@ -79,17 +106,18 @@
       </details>
       <button id="export-json" type="button">Export JSON</button>
       <button id="export-csv" type="button">Export CSV</button>
-      <h2>The folds</h2>
-      <ul class="legend"><li><i class="left"></i>Left wing</li><li><i class="right"></i>Right wing</li><li><i class="hinge"></i><span id="fold-description">Hinges O–L, O–R, O–C</span></li></ul>
+      <h2 id="panel-legend-title">The folds</h2>
+      <ul id="panel-legend" class="legend"><li><i class="left"></i>Left wing</li><li><i class="right"></i>Right wing</li><li><i class="hinge"></i><span id="fold-description">Hinges O–L, O–R, O–C</span></li></ul>
       <details><summary>Measurements & model notes</summary>
-      <label class="check"><input id="show-labels" type="checkbox" checked> Show landmark labels</label>
-      <p>O: spine origin · L/R: triangle attachment tips or butterfly lower tips · C: body crease tip<br>IL/IR: panel interiors · FL/FR: free-edge midpoints<br>BL/BR: butterfly outer tips (butterfly only)</p>
+      <label class="check" id="panel-label-control"><input id="show-labels" type="checkbox" checked> Show landmark labels</label>
+      <p id="panel-landmark-note">O: spine origin · L/R: triangle attachment tips or butterfly lower tips · C: body crease tip<br>IL/IR: panel interiors · FL/FR: free-edge midpoints<br>BL/BR: butterfly outer tips (butterfly only)</p>
       <h2>Landmarks · metres</h2>
       <table><thead><tr><th>ID</th><th>x</th><th>y</th><th>z</th></tr></thead><tbody id="coordinates"></tbody></table>
       <h2>Reference frame</h2>
       <p>+x: right page · +y: spine · +z: up<br>Gravity: (0, 0, −9.81) m/s²</p>
       <p id="geometry"></p>
-      <p class="muted">Zero-thickness surfaces. At 0° panels coincide; at 180° panels lie on the pages. These are ideal kinematic limits.</p>
+      <p id="linkage-landmark-note" hidden>A · page anchor, S · slider, P · pivot, H · pushrod joint, K · kite centre, M · flexible strip midpoint, B · flyer hinge</p>
+      <p id="panel-limit-note" class="muted">Zero-thickness surfaces. At 0° panels coincide; at 180° panels lie on the pages. These are ideal kinematic limits.</p>
       </details>
     </aside>
   </main>
