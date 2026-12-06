@@ -115,11 +115,8 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
   const ridgeIds=[...ridge.values()];
   let creaseReference={};
   if(geometryType==='triangle'||butterflyRestVertices) {
-    const creases=ridgeIds.slice(1).map((j,k)=>{
-      const i=ridgeIds[k], adjacent=edges.get([Math.min(i,j),Math.max(i,j)].join(','));
-      const left=adjacent.find(face=>face.panel===0), right=adjacent.find(face=>face.panel===1);
-      return {ids:[i,j,left.opp,right.opp], length_m:norm(sub(vertices[j],vertices[i]))};
-    });
+    const creases=registerCreases({reference,triangles},
+      ridgeIds.slice(1).map((j,k)=>({edge:[ridgeIds[k],j]})));
     let restDihedral;
     if(butterflyRestVertices) {
       restDihedral=dihedral(...creases[0].ids.map(id=>butterflyRestVertices[id]))?.angle;
@@ -131,6 +128,32 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
   }
   return {...creaseReference,openingAngle:angle,resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:ridgeIds,maps,markers,uv,attachment_edges,free_boundaries,
     outline_uv:geometryType==='butterfly'?butterflyOutline.map(p=>p.map(v=>v/100)):[[0,0],[1,0],[0,1]]};
+}
+
+// The declared edge orders the hinge. Its left face traverses b to a.
+export function registerCreases({reference,triangles}, declarations) {
+  const seen=new Set();
+  const validVertex=id=>Number.isInteger(id)&&id>=0&&3*id+2<reference.length;
+  return declarations.map(({edge,rest_rad,id})=>{
+    if(!Array.isArray(edge)||edge.length!==2) throw Error('Crease edge must contain two vertex indices');
+    const [a,b]=edge;
+    const key=[Math.min(a,b),Math.max(a,b)].join(',');
+    if(!validVertex(a)||!validVertex(b)||a===b||seen.has(key))
+      throw Error('Invalid or duplicate crease edge '+key);
+    seen.add(key);
+    if(rest_rad!==undefined&&!Number.isFinite(rest_rad)) throw Error('Invalid crease rest angle');
+    const faces=triangles.filter(({ids})=>ids.includes(a)&&ids.includes(b));
+    if(faces.length!==2||faces.some(({ids,panel})=>ids.length!==3||
+      new Set(ids).size!==3||!ids.every(validVertex)||panel==null)||faces[0].panel===faces[1].panel)
+      throw Error('Crease must join exactly two distinct panels at edge '+key);
+    const left=faces.find(({ids})=>ids[(ids.indexOf(b)+1)%3]===a);
+    const right=faces.find(({ids})=>ids[(ids.indexOf(a)+1)%3]===b);
+    if(!left||!right) throw Error('Inconsistent winding at crease edge '+key);
+    const ids=[a,b,left.ids.find(i=>i!==a&&i!==b),right.ids.find(i=>i!==a&&i!==b)];
+    const hinge=dihedral(...ids.map(i=>point(reference,i)));
+    if(new Set(ids).size!==4||!hinge) throw Error('Degenerate crease edge '+key);
+    return {ids,length_m:hinge.le,...(rest_rad===undefined?{}:{rest_rad}),...(id===undefined?{}:{id})};
+  });
 }
 
 // Left face traverses the ridge C to O, right face traverses it O to C.
@@ -167,11 +190,12 @@ export function evaluateCrease(mesh,x,k) {
   const gradient=Array(x.length).fill(0), hinges=[];
   let energy=0;
   if(k===0) return {energy,gradient,hinges};
-  if(!mesh.creases?.length || !Number.isFinite(mesh.restDihedral)) throw Error('Invalid crease reference');
-  for(const {ids,length_m:length} of mesh.creases) {
+  if(!mesh.creases?.length) throw Error('Invalid crease reference');
+  for(const {ids,length_m:length,rest_rad=mesh.restDihedral} of mesh.creases) {
+    if(!Number.isFinite(rest_rad)) throw Error('Invalid crease reference');
     const h=dihedral(...ids.map(id=>point(x,id)));
     if(!h) return {energy:Infinity,gradient:null,hinges:[]};
-    const difference=h.angle-mesh.restDihedral;
+    const difference=h.angle-rest_rad;
     const delta=Math.atan2(Math.sin(difference),Math.cos(difference));
     // Squared wrapped displacement has no unique derivative at ±π.
     if(Math.PI-Math.abs(delta)<=32*Number.EPSILON) return {energy:Infinity,gradient:null,hinges:[]};
@@ -248,7 +272,7 @@ export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
     const mass=area*material.mass_per_area_kg_m2;
     for(let k=0;k<3;k++) {energy-=mass*gravity[k]*x[i*3+k];gradient[i*3+k]-=mass*gravity[k];}
   });
-  const k=mesh.geometry_type==='butterfly'&&!supportsButterflyCrease(mesh.resolution,mesh.mounting)?0:creaseStiffness(material);
+  const k=mesh.creases?.length?creaseStiffness(material):0;
   if(k!==0) {
     const crease=evaluateCrease(mesh,x,k);
     if(!Number.isFinite(crease.energy)) return {energy:Infinity,gradient:null};
@@ -370,7 +394,7 @@ export function diagnostics(mesh,x) {
 }
 export function makeReport(config,angle,mesh,material,settings,result,computationMs,gravity=[0,0,-9.81]) {
   const reference=sampleMarkers(mesh,mesh.reference),deformed=sampleMarkers(mesh,result.positions);
-  const stiffness=mesh.geometry_type==='butterfly'&&!supportsButterflyCrease(mesh.resolution,mesh.mounting)?0:creaseStiffness(material);
+  const stiffness=mesh.creases?.length?creaseStiffness(material):0;
   return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:angle,geometry_type:mesh.geometry_type,model:material.membrane_model==='neo_hookean'?'quadratic_bending_neo_hookean':'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
     material:{...material,crease_stiffness_N_rad2:stiffness},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
     convergence:{converged:result.converged,reason:result.reason,iterations:result.iterations,residual_N_m2:result.residual_N_m2},
