@@ -32,3 +32,27 @@ the wrapped angle are outside the differentiable objective. An invalid trial
 has infinite energy and is rejected by the existing line search. An invalid
 initial configuration raises an explicit error. The spring is illustrative.
 The model has no physical calibration, crease plasticity, or contact response.
+
+### Registering creases on other meshes
+
+Use `registerCreases({reference, triangles}, declarations)` from
+`viewer/flexible.js`, then assign the returned array to `mesh.creases`.
+Each declaration takes an ordered `edge: [a, b]`, an optional `rest_rad`
+in signed radians, and an optional `id` to label a seam. If `rest_rad`
+is omitted, the spring uses `mesh.restDihedral`. Set this reference from
+the intended rest pose and keep it fixed throughout the solve.
+
+Each edge must join two oppositely wound triangles with distinct panel
+IDs and four distinct vertices. The left face traverses the edge from
+`b` to `a`, and the right face traverses it from `a` to `b`. The
+registration validates the topology and reference geometry and derives
+the four hinge indices and reference length in metres. Declare each
+segment once. Keep within-panel bending off registered inter-panel
+seams. Uniform subdivision preserves summed spring energy at a fixed
+fold angle. It does not establish mesh-independent equilibrium.
+
+The material's `crease_stiffness_N_rad2` controls all registered springs
+independently of membrane law. Pins and page constraints still govern
+which forces can move vertices. The hinges are elastic and illustrative.
+The model does not represent permanent creasing or calibrated paper
+response.
