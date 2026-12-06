@@ -127,7 +127,7 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
     }
     creaseReference={creases,restDihedral};
   }
-  return {...creaseReference,resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:ridgeIds,maps,markers,uv,attachment_edges,free_boundaries,
+  return {...creaseReference,openingAngle:angle,resolution,mounting,geometry_type:geometryType, reference, triangles, membranes,bends,areas,pins:[...pins],ridge:ridgeIds,maps,markers,uv,attachment_edges,free_boundaries,
     outline_uv:geometryType==='butterfly'?butterflyOutline.map(p=>p.map(v=>v/100)):[[0,0],[1,0],[0,1]]};
 }
 
@@ -306,14 +306,30 @@ export function evaluateCrease(mesh,x,k) {
 
 export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
   const gradient=Array(x.length).fill(0); let energy=0;
+  const neoHookean = material.membrane_model === 'neo_hookean';
   const Y=material.stretching_modulus_N_m,nu=material.poisson_ratio;
-  const mu=Y/(2*(1+nu)),lambda=Y*nu/(1-nu*nu);
+  const mu=neoHookean ? Y/3 : Y/(2*(1+nu));
+  const lambda=Y*nu/(1-nu*nu);
   for(const {ids,area,inv:[a,b,c,d]} of mesh.membranes) {
     const [p,q,r]=ids.map(i=>point(x,i)), e1=sub(q,p),e2=sub(r,p);
     const f1=e1.map((v,k)=>v*a+e2[k]*c),f2=e1.map((v,k)=>v*b+e2[k]*d);
-    const E11=(dot(f1,f1)-1)/2,E22=(dot(f2,f2)-1)/2,E12=dot(f1,f2)/2,tr=E11+E22;
-    energy+=area*(mu*(E11*E11+E22*E22+2*E12*E12)+lambda*tr*tr/2);
-    const s11=2*mu*E11+lambda*tr,s22=2*mu*E22+lambda*tr,s12=2*mu*E12;
+    const c11 = dot(f1, f1), c22 = dot(f2, f2), c12 = dot(f1, f2);
+    let s11, s22, s12;
+    if (neoHookean) {
+      // Incompressibility eliminates the thickness stretch: lambda_z² = 1/det(C).
+      const detC = c11 * c22 - c12 * c12;
+      if (!(detC > 1e-12) || !Number.isFinite(detC)) return { energy: Infinity, gradient };
+      const inverseDet = 1 / detC;
+      energy += area * mu / 2 * (c11 + c22 + inverseDet - 3);
+      const inverseDetSquared = inverseDet ** 2;
+      s11 = mu * (1 - c22 * inverseDetSquared);
+      s22 = mu * (1 - c11 * inverseDetSquared);
+      s12 = mu * c12 * inverseDetSquared;
+    } else {
+      const E11=(c11-1)/2,E22=(c22-1)/2,E12=c12/2,tr=E11+E22;
+      energy+=area*(mu*(E11*E11+E22*E22+2*E12*E12)+lambda*tr*tr/2);
+      s11=2*mu*E11+lambda*tr;s22=2*mu*E22+lambda*tr;s12=2*mu*E12;
+    }
     for(let k=0;k<3;k++) {
       const p1=f1[k]*s11+f2[k]*s12,p2=f1[k]*s12+f2[k]*s22;
       const gq=area*(p1*a+p2*b),gr=area*(p1*c+p2*d);
@@ -346,20 +362,49 @@ export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
 function validateSettings(material,settings,gravity) {
   for(const key of ['mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m'])
     if(!Number.isFinite(material[key]) || material[key]<0 || (key==='stretching_modulus_N_m' && material[key]===0)) throw Error(`Invalid ${key}`);
-  if(!Number.isFinite(material.poisson_ratio)||material.poisson_ratio<0||material.poisson_ratio>=0.5) throw Error('Poisson ratio must be in [0,0.5)');
+  const membrane = material.membrane_model ?? 'stvk';
+  if (!['stvk', 'neo_hookean'].includes(membrane)) throw Error('Unknown membrane model');
+  if (membrane === 'neo_hookean') {
+    if (material.poisson_ratio !== 0.5) throw Error('Incompressible membrane requires ν = 0.5');
+  } else if (!Number.isFinite(material.poisson_ratio) || material.poisson_ratio < 0 || material.poisson_ratio >= 0.5) {
+    throw Error('Poisson ratio must be in [0,0.5)');
+  }
   for(const key of ['max_iterations','lbfgs_history','max_line_search'])
     if(!Number.isInteger(settings[key])||settings[key]<1) throw Error(`Invalid ${key}`);
   if(!Number.isFinite(settings.residual_tolerance_N_m2)||settings.residual_tolerance_N_m2<=0||!Number.isFinite(settings.armijo)||settings.armijo<=0||settings.armijo>=1) throw Error('Invalid solver tolerance or Armijo setting');
   if(gravity.length!==3||!gravity.every(Number.isFinite)) throw Error('Invalid gravity vector');
 }
 
+// The intersection of the two interior page half-spaces is convex, so
+// constraining every vertex also keeps each whole triangle above the pages.
+function constrainToPages(x, z, sine, cosine) {
+  const lateral = Math.abs(x);
+  if (z>=0 && sine*z >= cosine*lateral) return [x,z];
+  const alongPage = Math.max(0,sine*lateral+cosine*z);
+  return [Math.sign(x)*sine*alongPage,cosine*alongPage];
+}
+
 export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, gravity=[0,0,-9.81]) {
   validateSettings(material,settings,gravity);
   const pinned=new Set(mesh.pins), history=[]; let x=[...mesh.reference], current=evaluate(mesh,x,material,gravity);
   if(current.gradient===null) throw Error('Invalid initial crease configuration');
-  const project=g=>g.map((v,k)=>pinned.has(Math.floor(k/3))?0:v);
+  const half=mesh.openingAngle*Math.PI/360;
+  const sine=Math.sin(half),cosine=mesh.openingAngle===180?0:Math.cos(half);
+  const gradientStep=1/material.stretching_modulus_N_m;
+  const project=(g,positions)=>{
+    const gradient=g.map((v,k)=>pinned.has(Math.floor(k/3))?0:v);
+    for(let i=0;i<positions.length;i+=3) {
+      if(pinned.has(i/3)) continue;
+      const x=positions[i]-gradientStep*g[i],z=positions[i+2]-gradientStep*g[i+2];
+      if(z>=0 && sine*z>=cosine*Math.abs(x)) continue;
+      const [px,pz]=constrainToPages(x,z,sine,cosine);
+      gradient[i]=(positions[i]-px)/gradientStep;
+      gradient[i+2]=(positions[i+2]-pz)/gradientStep;
+    }
+    return gradient;
+  };
   const residual=g=>Math.max(...mesh.areas.map((area,i)=>pinned.has(i)?0:Math.hypot(...g.slice(i*3,i*3+3))/area));
-  let grad=project(current.gradient),iteration=0, reason='iteration_limit';
+  let grad=project(current.gradient,x),iteration=0, reason='iteration_limit';
   for(;iteration<settings.max_iterations;iteration++) {
     const res=residual(grad);
     if(res<=settings.residual_tolerance_N_m2) {reason='force_residual';break;}
@@ -369,16 +414,34 @@ export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, g
     let direction=q.map(v=>v*scale);
     for(let i=0;i<history.length;i++) {const h=history[i],b=h.rho*dot(h.y,direction);direction=direction.map((v,k)=>v+h.s[k]*(alphas[i]-b));}
     direction=direction.map(v=>-v);
-    let slope=dot(grad,direction);
-    if(slope>=0) {history.length=0;direction=grad.map(v=>-v/material.stretching_modulus_N_m);slope=dot(grad,direction);}
-    let step=1,next,trial,accepted=false;
-    for(let ls=0;ls<settings.max_line_search;ls++) {
-      trial=x.map((v,k)=>v+step*direction[k]); next=evaluate(mesh,trial,material,gravity);
-      if(Number.isFinite(next.energy) && next.energy<=current.energy+settings.armijo*step*slope) {accepted=true;break;}
-      step*=0.5;
+    let slope=dot(current.gradient,direction);
+    if(slope>=0) {history.length=0;direction=grad.map(v=>-v/material.stretching_modulus_N_m);slope=dot(current.gradient,direction);}
+    let next,trial,accepted=false;
+    for(let attempt=0;attempt<2&&!accepted;attempt++) {
+      let step=1;
+      for(let ls=0;ls<settings.max_line_search;ls++) {
+        trial=x.map((v,k)=>v+step*direction[k]);
+        let clipped=false;
+        for(let i=0;i<trial.length;i+=3) {
+          if(pinned.has(i/3)||(trial[i+2]>=0 && sine*trial[i+2]>=cosine*Math.abs(trial[i]))) continue;
+          [trial[i],trial[i+2]]=constrainToPages(trial[i],trial[i+2],sine,cosine);
+          clipped=true;
+        }
+        const descent=clipped?dot(current.gradient,sub(trial,x)):step*slope;
+        if(descent<0) {
+          next=evaluate(mesh,trial,material,gravity);
+          if(Number.isFinite(next.energy)&&next.energy<=current.energy+settings.armijo*descent) {accepted=true;break;}
+        }
+        step*=0.5;
+      }
+      if(!accepted) {
+        history.length=0;
+        direction=grad.map(v=>-v*gradientStep);
+        slope=dot(current.gradient,direction);
+      }
     }
     if(!accepted) {reason='line_search_failed';break;}
-    const nextGrad=project(next.gradient),s=sub(trial,x),y=sub(nextGrad,grad),sy=dot(s,y);
+    const nextGrad=project(next.gradient,trial),s=sub(trial,x),y=sub(nextGrad,grad),sy=dot(s,y);
     if(sy>1e-20) {history.push({s,y,rho:1/sy});if(history.length>settings.lbfgs_history) history.shift();}
     x=trial;grad=nextGrad;current=next;
     if(iteration%25===0) yield {iteration:iteration+1,residual_N_m2:residual(grad)};
@@ -408,21 +471,21 @@ export function diagnostics(mesh,x) {
 export function makeReport(config,angle,mesh,material,settings,result,computationMs,gravity=[0,0,-9.81]) {
   const reference=sampleMarkers(mesh,mesh.reference),deformed=sampleMarkers(mesh,result.positions);
   const stiffness=creaseApplies(mesh)?creaseStiffness(material):0;
-  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:['parallel_fold','box_pyramid','eiffel_lattice','hollow_fins','waterbomb_strip_bird','house_smoke_tab','house_box'].includes(mesh.mounting)?null:angle,geometry_type:mesh.geometry_type,model:'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
+  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:['parallel_fold','box_pyramid','eiffel_lattice','hollow_fins','waterbomb_strip_bird','house_smoke_tab','house_box'].includes(mesh.mounting)?null:angle,geometry_type:mesh.geometry_type,model:material.membrane_model==='neo_hookean'?'quadratic_bending_neo_hookean':'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
     material:{...material,crease_stiffness_N_rad2:stiffness},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
     convergence:{converged:result.converged,reason:result.reason,iterations:result.iterations,residual_N_m2:result.residual_N_m2},
     computation_time_ms:computationMs,diagnostics:diagnostics(mesh,result.positions),
     landmarks:Object.keys(reference).map(name=>({name,reference_m:reference[name],deformed_m:deformed[name],displacement_m:norm(sub(deformed[name],reference[name]))})),
     mesh:{reference_positions_m:mesh.reference,deformed_positions_m:result.positions,triangles:mesh.triangles,pinned_vertex_ids:mesh.pins,support_vertex_ids:mesh.mounting==='spine_root_support'?mesh.pins:[],corner_fold_vertex_ids:mesh.corner_edges??[],glue_tab_vertex_ids:mesh.tab_edges??[],ridge_vertex_ids:mesh.ridge,attachment_edges:mesh.attachment_edges,free_boundaries:mesh.free_boundaries,material_coordinates_uv:mesh.uv,outline_uv:mesh.outline_uv,marker_definitions:mesh.markers},
-    limitations:['Illustrative uncalibrated parameters; numerical experiment only','No contact, self-collision, or intersection detection',mesh.mounting==='house_box'?'Local equilibrium from the rigid house initialization; no global minimum guarantee. The smoke, its strip and the tab are not modelled; the roof halves are separate along the side hips':mesh.mounting==='house_smoke_tab'?'Rigid house, roof, chimney and backdrop; the smoke height is set by the tab push (configuration.tab_push_m). Flexible solving is not offered for the house':mesh.mounting==='waterbomb_strip_bird'?'Rigid fold schedule fitted to the reference photos (see docs/bird.md); flexible solving is not offered for the bird. Frame: bottom page fixed flat, top page at the book angle':mesh.mounting==='eiffel_lattice'?'Local equilibrium from the rigid Eiffel Tower initialization; no global minimum guarantee':mesh.mounting==='hollow_fins'?'Local equilibrium from the rigid hollow-fin V-fold initialization; no global minimum guarantee':mesh.mounting==='box_pyramid'?'Local equilibrium from the rigid box-pyramid initialization; no global minimum guarantee':mesh.mounting==='parallel_fold'?'Local equilibrium from the rigid parallel-fold initialization; no global minimum guarantee':mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
+    limitations:['Illustrative uncalibrated parameters; numerical experiment only','Frictionless page-plane constraints. No self-collision or finite-thickness contact.',mesh.mounting==='house_box'?'Local equilibrium from the rigid house initialization; no global minimum guarantee. The smoke, its strip and the tab are not modelled; the roof halves are separate along the side hips':mesh.mounting==='house_smoke_tab'?'Rigid house, roof, chimney and backdrop; the smoke height is set by the tab push (configuration.tab_push_m). Flexible solving is not offered for the house':mesh.mounting==='waterbomb_strip_bird'?'Rigid fold schedule fitted to the reference photos (see docs/bird.md); flexible solving is not offered for the bird. Frame: bottom page fixed flat, top page at the book angle':mesh.mounting==='eiffel_lattice'?'Local equilibrium from the rigid Eiffel Tower initialization; no global minimum guarantee':mesh.mounting==='hollow_fins'?'Local equilibrium from the rigid hollow-fin V-fold initialization; no global minimum guarantee':mesh.mounting==='box_pyramid'?'Local equilibrium from the rigid box-pyramid initialization; no global minimum guarantee':mesh.mounting==='parallel_fold'?'Local equilibrium from the rigid parallel-fold initialization; no global minimum guarantee':mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
 }
 export function reportCSV(reports) {
   const columns=['book_angle_deg','landmark','reference_x_m','reference_y_m','reference_z_m','deformed_x_m','deformed_y_m','deformed_z_m','displacement_m',
-    'attachment_length_m','ridge_length_m','crease_angle_deg','mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m','poisson_ratio','mesh_resolution','converged','iterations','residual_N_m2','computation_time_ms','frame','model','gravity_x_m_s2','gravity_y_m_s2','gravity_z_m_s2','solver_settings_json','convergence_reason','illustrative_uncalibrated','geometry_type','outline_uv_json','mounting','wing_opening_angle_deg','support_settings_json','crease_stiffness_N_rad2'];
+    'attachment_length_m','ridge_length_m','crease_angle_deg','mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m','poisson_ratio','mesh_resolution','converged','iterations','residual_N_m2','computation_time_ms','frame','model','gravity_x_m_s2','gravity_y_m_s2','gravity_z_m_s2','solver_settings_json','convergence_reason','illustrative_uncalibrated','geometry_type','outline_uv_json','mounting','wing_opening_angle_deg','support_settings_json','crease_stiffness_N_rad2','membrane_model','thickness_m','density_kg_m3','young_modulus_Pa'];
   const escape=v=>`"${String(v??'').replaceAll('"','""')}"`;
   const rows=reports.flatMap(r=>r.landmarks.map(p=>[r.book_angle_deg,p.name,...p.reference_m,...p.deformed_m,p.displacement_m,
     r.configuration.geometry.attachment_length_m,r.configuration.geometry.ridge_length_m,r.configuration.geometry.crease_angle_deg,
     r.material.mass_per_area_kg_m2,r.material.bending_stiffness_N_m,r.material.stretching_modulus_N_m,r.material.poisson_ratio,r.mesh_resolution,
-    r.convergence.converged,r.convergence.iterations,r.convergence.residual_N_m2,r.computation_time_ms,r.configuration.frame,r.model,...r.gravity_m_s2,JSON.stringify(r.solver_settings),r.convergence.reason,r.material.illustrative_uncalibrated,r.geometry_type,JSON.stringify(r.mesh.outline_uv),r.mounting,r.wing_opening_angle_deg,JSON.stringify(r.configuration.support??{}),r.material.crease_stiffness_N_rad2]));
+    r.convergence.converged,r.convergence.iterations,r.convergence.residual_N_m2,r.computation_time_ms,r.configuration.frame,r.model,...r.gravity_m_s2,JSON.stringify(r.solver_settings),r.convergence.reason,r.material.illustrative_uncalibrated,r.geometry_type,JSON.stringify(r.mesh.outline_uv),r.mounting,r.wing_opening_angle_deg,JSON.stringify(r.configuration.support??{}),r.material.crease_stiffness_N_rad2,r.material.membrane_model,r.material.thickness_m,r.material.density_kg_m3,r.material.young_modulus_Pa]));
   return [columns,...rows].map(row=>row.map(escape).join(',')).join('\n')+'\n';
 }

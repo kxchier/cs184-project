@@ -1,8 +1,8 @@
 # V-fold pop-ups
 
-A CS184/284A prototype for comparing rigid V-fold panels with flexible paper
-under gravity. The flexible model supports optional elastic crease resistance.
-The material values are illustrative and uncalibrated.
+A CS184/284A prototype for comparing rigid V-fold panels with flexible sheets
+under gravity, with optional elastic crease resistance. The [material presets](docs/latex-experiment.md) use published
+paper and latex data. Calibration and validation with our own samples are pending.
 
 ## Run
 
@@ -58,15 +58,22 @@ Geometry: [baseline config](configs/baseline.json). All coordinates are metres,
 and [research protocol](docs/research.md).
 
 **Still to do:** measure material properties separately and test on new physical prototypes.
-No contact or self-intersection handling, crease plasticity, or motion fitting.
+Flexible panels use frictionless contact against the page planes. Panel self-contact remains unchecked.
+Crease plasticity and motion fitting are outside the model.
 
 The [butterfly geometry notes](docs/butterfly.md) define the outline and folds.
 Run `npm run butterfly-check` for [angle and mesh checks](results/butterfly.md).
 The butterfly has a body support along the book spine and free, raised wings.
 Its default n=2 mesh keeps the preview manageable; n=4 is also available.
 Support angles are prescribed, not a calibrated model of mounting tabs.
-Selecting butterfly loads a stiffer, uncalibrated paper preset (D=0.0005 N·m);
-all material values remain editable.
+The geometry defaults are printer paper for the triangle and cardstock for the
+butterfly. Material values remain editable.
+
+For the latex thickness sweep, choose a latex-like material in the viewer or
+run `npm run material-check`. See the [setup and results](docs/latex-experiment.md).
+
+Choose **Kite · slider and lever** to try a [layered pop-up linkage](docs/linkage.md)
+driven by either the book opening or a manual pull tab.
 
 The [parallel-fold box notes](docs/boxes.md) describe three boxes with different
 widths and heights. Each box is a separate strip glued on top of the whole pages.

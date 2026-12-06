@@ -1,3 +1,6 @@
+import { materialPresets } from './materials.js';
+import { linkageCSV, linkageTravelM, solveLinkage } from './linkage.js';
+import { createLinkageView } from './linkage-view.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -56,6 +59,9 @@ async function start() {
   const displayName = {triangle:'V-fold', butterfly:'butterfly', boxes:'boxes', pyramid:'pyramid', eiffel:'tower', fins:'fins', bird:'bird', house:'house'};
   const g = config.geometry;
   const size = Math.max(g.attachment_length_m, g.ridge_length_m);
+  // Separate the rendered paper from the page at contact, even when both
+  // surfaces have exactly the same simulation coordinates.
+  const panelDisplayLift = size * 0.0015;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#ffffff');
   const camera = new THREE.PerspectiveCamera(42, 1, size / 100, size * 100);
@@ -64,7 +70,7 @@ async function start() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.domElement.setAttribute('aria-label', '3D book pages and V-fold wings');
+  renderer.domElement.setAttribute('aria-label', '3D book pages and pop-up mechanism');
   viewport.appendChild(renderer.domElement);
   const labels = new CSS2DRenderer();
   Object.assign(labels.domElement.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
@@ -159,7 +165,22 @@ async function start() {
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
   }
   const pages = [surface('#e4e8eb'), surface('#edf0f2')];
-  const panels = [surface('#879ca6', true), surface('#b3bdc4', true)];
+  const linkageView = createLinkageView(scene, surface, setSurface);
+  function renderPages(angle) {
+    const half = angle * Math.PI / 360;
+    for (const [i, sign] of [[0, -1], [1, 1]]) {
+      const x = sign * size * 1.3 * Math.sin(half), z = size * 1.3 * Math.cos(half);
+      const inner = [[0, -size * .35, 0], [x, -size * .35, z], [x, size * 1.45, z], [0, size * 1.45, 0]];
+      // The visible backing lies outside the modeled page surfaces.
+      const thickness = 0.001;
+      const outer = inner.map(p => [p[0] + sign * thickness * Math.cos(half), p[1], p[2] - thickness * Math.sin(half)]);
+      setSurface(pages[i], [...inner, ...outer], [0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0]);
+    }
+  }
+  const triangleColors = ['#879ca6', '#b3bdc4'];
+  const butterflyColors = ['#d34a16', '#e98125'];
+  const panels = triangleColors.map(color => surface(color, true));
+  const wingSwatches = [document.querySelector('.legend .left'), document.querySelector('.legend .right')];
   // Bird wings (panels 3 and 4), drawn apart from the body halves.
   const wings = [surface('#b8957a', true), surface('#d6bea6', true)];
   // Glue tabs of the box strips, lying flat on the pages (boxes only).
@@ -215,6 +236,10 @@ async function start() {
     ['far_wing_tip','WF · far wing tip'], ['near_wing_tip','WN · near wing tip'],
     ['house_front_corner','HF · house front corner, on the spine'], ['roof_apex_front','RA · roof apex, top of the front hip'],
     ['chimney_top','CT · chimney top centre'], ['smoke_centre','S · smoke cloud centre'], ['tab_end','TB · smoke tab end'],
+    ['page_anchor', 'A · left page anchor'], ['slider_pin', 'S · slider pin'],
+    ['rocker_pivot', 'P · rocker pivot'], ['crank_pin', 'H · pushrod joint'], ['kite_center', 'K · kite centre'],
+    ['strip_midpoint', 'M · flexible strip midpoint'],
+    ['flyer_hinge', 'B · flyer hinge'],
   ].map(([key, name]) => {
     const marker = new THREE.Mesh(new THREE.SphereGeometry(size * 0.009, 16, 12),
       new THREE.MeshBasicMaterial({ color: '#52616b' }));
@@ -227,7 +252,7 @@ async function start() {
     document.querySelector('#coordinates').appendChild(row);
     return { key, marker, row, tag };
   });
-  document.querySelector('#show-labels').addEventListener('change',event=>landmarks.forEach(({tag})=>tag.visible=event.target.checked));
+  const panelShowLabels = document.querySelector('#show-labels');
   // A small fixed-frame triad uses the same world axes as the exported data.
   const triadOrigin = new THREE.Vector3(-size * 1.2, -size * 0.4, 0);
   for (const [direction, color, name] of [
@@ -252,22 +277,30 @@ async function start() {
   let generation=0, currentReport=null, butterflyClosed=false;
   const pageRay=new THREE.Raycaster();
   function applyVisibility() {
-    panels.forEach(mesh=>mesh.visible=!butterflyClosed);
+    const showPanels = geometrySelector.value !== 'linkage' && !butterflyClosed;
+    panels.forEach(mesh=>mesh.visible=showPanels);
     wings.forEach(mesh=>mesh.visible=!butterflyClosed);
     coloured.visible=!butterflyClosed;
-    curves.forEach(mesh=>mesh.visible=!butterflyClosed);
+    curves.forEach(mesh=>mesh.visible=showPanels);
     boxFolds.visible=tabs.visible=!butterflyClosed&&boxLike(geometrySelector.value);
-    overlay.forEach(mesh=>mesh.visible=!butterflyClosed&&document.querySelector('#reference-overlay').checked);
+    overlay.forEach(mesh=>mesh.visible=showPanels&&document.querySelector('#reference-overlay').checked);
+    const linked = geometrySelector.value === 'linkage';
+    const showMarkers = !linked || (linkageView.group.visible && linkageShowLinks.checked);
+    const showTags = linked ? linkageShowLabels.checked : panelShowLabels.checked;
     for(const landmark of landmarks) {
       const target=landmark.marker.position;
       const ray=target.clone().sub(camera.position),distance=ray.length();
       pageRay.set(camera.position,ray.normalize());
       const occluded=pageRay.intersectObjects(pages,false).some(hit=>hit.distance<distance-0.00001);
-      landmark.marker.visible=landmark.available&&!butterflyClosed&&!occluded;
+      landmark.marker.visible=landmark.available&&showMarkers&&!butterflyClosed&&!occluded;
+      landmark.tag.visible = showTags;
     }
   }
   const modelMode=document.querySelector('#model-mode');
   const geometrySelector=document.querySelector('#geometry-type');
+  const attachmentControls = document.querySelector('#triangle-attachment-controls');
+  const attachmentAngle = document.querySelector('#attachment-angle');
+  attachmentAngle.value = String(config.geometry.crease_angle_deg);
   const creaseControls=document.querySelector('#crease-controls');
   const creaseReadout=document.querySelector('#crease-stiffness');
   const creasePresets=[0,0.00003,0.0001,0.0003,0.001];
@@ -330,9 +363,56 @@ async function start() {
     `${iteration} iterations · residual ${residual_N_m2.toExponential(2)} N/m²`;
   const solverStatus=document.querySelector('#solver-status');
   const exports=[document.querySelector('#export-json'),document.querySelector('#export-csv')];
+  const linkageControls = document.querySelector('#linkage-controls');
+  const linkageDrive = document.querySelector('#linkage-drive');
+  const linkageStrip = document.querySelector('#linkage-strip');
+  const linkageManual = document.querySelector('#linkage-manual');
+  const linkageTravel = document.querySelector('#linkage-travel');
+  const linkageShowLinks = document.querySelector('#linkage-show-links');
+  const linkageShowPath = document.querySelector('#linkage-show-path');
+  const linkageShowLabels = document.querySelector('#linkage-show-labels');
+  const foldKeysHint = document.querySelector('#fold-keys-hint');
+  const linkageReadout = document.querySelector('#linkage-readout');
+  const linkagePaperReadout = document.querySelector('#linkage-paper-readout');
+  const panelSections = ['panel-model-controls', 'material-settings', 'panel-legend-title', 'panel-legend',
+    'panel-label-control', 'panel-landmark-note', 'panel-limit-note'].map(id => document.getElementById(id));
+  linkageTravel.max = linkageTravelM * 1000;
+  for (const input of [linkageDrive, linkageTravel, linkageStrip, linkageShowLinks, linkageShowPath]) {
+    input.addEventListener(input === linkageTravel ? 'input' : 'change', () => update(Number(slider.value)));
+  }
+
+  function renderLinkage(angle, manual) {
+    const preset = linkageStrip.value === 'rigid' ? null : linkageStrip.value;
+    const pose = solveLinkage(angle, manual ? Number(linkageTravel.value) / 1000 : null, preset);
+    const { kite_height_above_page_m: height, slider_travel_m: travel, rocker_angle_deg: rotation,
+      paper_strip: paper } = pose;
+    linkageView.render(pose, { showLinks: linkageShowLinks.checked, showPath: linkageShowPath.checked });
+    hinges.forEach(hinge => hinge.visible = false);
+    freeEdges.forEach(edge => edge.visible = false);
+    renderLandmarks(pose.landmarks_m);
+    linkageReadout.textContent = `${(1000 * travel).toFixed(1)} mm strip travel · ${rotation.toFixed(1)}° lever rotation · ${(1000 * height).toFixed(1)} mm above the page`;
+    linkagePaperReadout.hidden = !paper;
+    if (paper) {
+      const rigidHeight = 1000 * paper.rigid_reference_height_m;
+      linkagePaperReadout.textContent = `${(1000 * paper.bow_m).toFixed(1)} mm strip bow · ${rigidHeight.toFixed(1)} mm kite height with rigid strip`;
+    }
+    const description = paper ? 'Flexible push strip · uncalibrated' : 'Rigid linkage';
+    solverStatus.textContent = manual
+      ? `${description} · book held flat`
+      : `${description} · opening the pages drives the strip`;
+    document.querySelector('#geometry').textContent = '75 mm drive strip · 42 mm pushrod · 50 mm rocker';
+    return pose;
+  }
+
   function renderMesh(mesh,positions) {
-    const points=Array.from({length:positions.length/3},(_,i)=>positions.slice(i*3,i*3+3));
-    panels.forEach((panel,i)=>setSurface(panel,points,mesh.triangles.filter(t=>t.panel===i&&!t.color).flatMap(t=>t.ids)));
+    const displayPositions = positions.map((value, index) => index % 3 === 2 ? value + panelDisplayLift : value);
+    const points=Array.from({length:positions.length/3},(_,i)=>displayPositions.slice(i*3,i*3+3));
+    const colors = mesh.geometry_type === 'butterfly' ? butterflyColors : triangleColors;
+    panels.forEach((panel, i) => {
+      panel.material.color.set(colors[i]);
+      wingSwatches[i].style.backgroundColor = colors[i];
+      setSurface(panel, points, mesh.triangles.filter(t=>t.panel===i&&!t.color).flatMap(t=>t.ids));
+    });
     wings.forEach((wing,i)=>setSurface(wing,points,mesh.triangles.filter(t=>t.panel===i+3).flatMap(t=>t.ids)));
     setSurface(tabs,points,mesh.triangles.filter(t=>t.panel===2&&!t.color).flatMap(t=>t.ids));
     // Each coloured triangle gets its own vertices, so colours stay flat where
@@ -362,18 +442,30 @@ async function start() {
       marker.visible=Boolean(p[key]);row.hidden=!p[key];
       if(!p[key])continue;
       marker.position.set(...p[key]);
+      marker.position.z += panelDisplayLift;
       p[key].forEach((v,i)=>row.cells[i+1].textContent=v.toFixed(5));
     }
   }
   async function update(angle) {
     clearTimeout(foldTimer);
     const token=++generation;
-    solverStatus.classList.remove('solving');
+    solverStatus.classList.remove('solving', 'unconverged');
     comparisonStatus.classList.remove('solving');
     currentReport=null;exports.forEach(button=>button.disabled=true);
     const compare=creaseActive();
     comparison.hidden=creaseControls.hidden=!compare;
     const geometryType=geometrySelector.value;
+    const linked = geometryType === 'linkage';
+    const manual = linked && linkageDrive.value === 'manual';
+    panelSections.forEach(section => section.hidden = linked);
+    linkageControls.hidden = document.querySelector('#linkage-landmark-note').hidden = !linked;
+    linkageManual.hidden = !manual;
+    linkageShowPath.disabled = manual;
+    slider.disabled = exact.disabled = foldKeysHint.hidden = manual;
+    if (manual) angle = 180;
+    linkageView.group.visible = false;
+    butterflyClosed = geometryType === 'butterfly' && angle <= 0.001;
+    attachmentControls.hidden = geometryType !== 'triangle';
     const stiffness=compare?creasePresets[creasePreset[geometryType]]:0;
     creaseReadout.value=`${stiffness} N/rad²`;
     butterflyCreaseNote.hidden=!butterflyFlexible()&&!boxesFlexible();
@@ -409,6 +501,13 @@ async function start() {
     let convergedOn=null, cachedOffAngle=null;
     if(compare)showComparison('Comparison pending…');
     try {
+      renderPages(angle);
+      setBookAngle(angle);
+      if (linked) {
+        currentReport = renderLinkage(angle, manual);
+        exports.forEach(button => button.disabled = false);
+        return;
+      }
       const resolution=Number(resolutionSelector.value);
       const activeConfig=configs[geometryType];
       const activeGeometry=activeConfig.geometry;
@@ -419,7 +518,7 @@ async function start() {
       // "a–b" from first to last value, or one value when they all agree.
       const range=values=>values.every(v=>v===values[0])?`${values[0]}`:`${values[0]}–${values.at(-1)}`;
       const solverSettings={...defaultSolver,...activeConfig.solver_settings};
-      document.querySelector('#solver-notes').textContent=`ν = 0.3 · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. No contact or self-intersection handling.`;
+      document.querySelector('#solver-notes').textContent=`${materialPreset.poisson_ratio ?? defaultMaterial.poisson_ratio} Poisson ratio · force residual ≤ ${solverSettings.residual_tolerance_N_m2} N/m² · limit ${solverSettings.max_iterations} iterations. Page contact enabled. Self-intersection is unchecked.`;
       document.querySelector('#geometry').textContent=geometryType==='house'
         ?`House: s = ${activeGeometry.house.side_m} m · walls ${activeGeometry.house.wall_height_m} m · roof ${activeGeometry.house.roof_height_m} m · chimney ${activeGeometry.chimney.width_m} m, ${activeGeometry.chimney.height_above_eave_m} m above the eaves · smoke travel ${(smokeTravel(activeGeometry)*1000).toFixed(0)} mm`
         :geometryType==='bird'
@@ -436,7 +535,7 @@ async function start() {
       // Rigid house: the coloured, printed model with the smoke tab. Flexible:
       // the paper mesh only.
       const mesh=geometryType==='house'&&modelMode.value!=='flexible'?houseMesh({...activeConfig,tab_push_m:tabPush()},angle):buildMesh(activeConfig,angle,resolution,geometryType);
-      const material={...defaultMaterial,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
+      const material={...defaultMaterial,...materialPreset,mass_per_area_kg_m2:Number(document.querySelector('#mass').value),
         bending_stiffness_N_m:Number(document.querySelector('#bending').value),stretching_modulus_N_m:Number(document.querySelector('#stretching').value)};
       const activeMaterial=stiffness?{...material,crease_stiffness_N_rad2:stiffness}:material;
       const gravity=document.querySelector('#gravity').checked?[0,0,-9.81]:[0,0,0];
@@ -463,7 +562,6 @@ async function start() {
         setSurface(overlay[i],Array.from({length:mesh.reference.length/3},(_,j)=>mesh.reference.slice(j*3,j*3+3)),mesh.triangles.filter(t=>t.panel===i||t.panel===i+3).flatMap(t=>t.ids));
         overlay[i].visible=document.querySelector('#reference-overlay').checked;
       }
-      setBookAngle(angle);
       renderMesh(mesh,mesh.reference);
       let result={positions:mesh.reference,iterations:0,residual_N_m2:0,converged:true,reason:'prescribed_geometry'};
       const flexible=modelMode.value==='flexible';let computationMs=0;
@@ -499,7 +597,7 @@ async function start() {
         currentReport.convergence={converged:null,reason:'not_applicable_prescribed_geometry',iterations:0,residual_N_m2:null};
         solverStatus.textContent=butterflyClosed?`Closed book · ${displayName[geometryType]} concealed (display only)`:mesh.mounting==='house_smoke_tab'?`House · rigid box, roof and backdrop on 45° V-folds (standing at 180°) · tab pushed in ${(tabPush()*1000).toFixed(1)} mm lifts the smoke ${(tabPush()*1000).toFixed(1)} mm`:mesh.mounting==='waterbomb_strip_bird'?'Flapping bird · rigid strip with a waterbomb X-square on a fold schedule fitted to the reference photos (bottom page fixed, top page at the book angle)':mesh.mounting==='hollow_fins'?'Hollow fins · rigid V-fold halves turn about their glue lines (fanned row, standing at 180°)':mesh.mounting==='eiffel_lattice'?'Eiffel Tower · rigid walls and fins follow the 45° hinge linkage (square at 180°)':mesh.mounting==='box_pyramid'?'Box pyramid · rigid faces follow the prism linkage (square cubes at 180°)':mesh.mounting==='parallel_fold'?'Parallel-fold boxes · rigid faces follow the parallelogram linkage (square at 90°)':mesh.mounting==='spine_root_support'?'Body-supported butterfly · wings raised above pages (prescribed support angle)':mesh.mounting==='spine'?'Spine-mounted butterfly · rigid wings follow the pages':'Rigid geometric baseline · no material simulation';
       } else {
-        solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated; no contact handling.`;
+        solverStatus.textContent=`${result.converged?'Converged numerical equilibrium':'UNCONVERGED — '+result.reason} · ${result.iterations} iterations · residual ${result.residual_N_m2.toExponential(2)} N/m² · ${computationMs.toFixed(0)} ms. Max displacement ${(currentReport.diagnostics.max_displacement_m*1000).toFixed(2)} mm; max edge strain ${(currentReport.diagnostics.max_abs_edge_strain*100).toFixed(2)}%. Uncalibrated · page contact enabled.`;
       }
       if(mesh.mounting==='house_smoke_tab'&&!butterflyClosed) {
         // The house's vertical tips toward the front edge as the book closes,
@@ -564,6 +662,35 @@ async function start() {
       }
     }
   }
+  const presetSelector = document.querySelector('#material-preset');
+  let materialPreset = {};
+  const materialFields = {
+    mass: 'mass_per_area_kg_m2',
+    bending: 'bending_stiffness_N_m',
+    stretching: 'stretching_modulus_N_m',
+  };
+  function applyMaterialPreset(config) {
+    materialPreset = materialPresets[presetSelector.value] ??
+      (config === butterflyConfig ? materialPresets.cardstock : materialPresets.printer);
+    const material = materialPreset;
+    for (const [id, property] of Object.entries(materialFields)) {
+      document.getElementById(id).value = material[property];
+    }
+  }
+  presetSelector.addEventListener('change', () => {
+    if (materialPresets[presetSelector.value]?.membrane_model === 'neo_hookean') {
+      creasePreset[geometrySelector.value] = 0;
+    }
+    applyMaterialPreset(geometrySelector.value === 'butterfly' ? butterflyConfig : config);
+    update(Number(exact.value));
+  });
+  for (const id of Object.keys(materialFields)) {
+    document.getElementById(id).addEventListener('input', () => {
+      presetSelector.value = 'custom';
+      // Edited coefficients retain the chosen membrane law but no longer come from a thickness preset.
+      materialPreset = { membrane_model: materialPreset.membrane_model, poisson_ratio: materialPreset.poisson_ratio ?? defaultMaterial.poisson_ratio };
+    });
+  }
   // The bird's strip has free motions that only crease stiffness and page
   // contact hold, which the solver lacks, so it offers the rigid model only.
   function syncModelMode() {
@@ -589,10 +716,17 @@ async function start() {
     update(opening);resetCamera();
   });
   document.querySelector('#reference-overlay').addEventListener('change',()=>applyVisibility());
+  attachmentAngle.addEventListener('change', () => update(Number(slider.value)));
   function download(format) {
     if(!currentReport)return;
-    const blob=new Blob([format==='json'?JSON.stringify(currentReport,null,2):reportCSV([currentReport])],{type:format==='json'?'application/json':'text/csv'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`vfold-${currentReport.geometry_type}-${modelMode.value}-${exact.value}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const linked = currentReport.geometry_type === 'linkage';
+    const data = format === 'json' ? JSON.stringify(currentReport, null, 2)
+      : linked ? linkageCSV(currentReport) : reportCSV([currentReport]);
+    const mode = linked
+      ? [currentReport.drive, currentReport.paper_strip?.preset ?? 'rigid'].join('-')
+      : modelMode.value;
+    const blob = new Blob([data], { type: format === 'json' ? 'application/json' : 'text/csv' });
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`vfold-${currentReport.geometry_type}-${mode}-${exact.value}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   exports[0].addEventListener('click',()=>download('json'));exports[1].addEventListener('click',()=>download('csv'));
   slider.addEventListener('input', () => update(Number(slider.value)));
@@ -612,7 +746,7 @@ async function start() {
     }
     const angle=Number(slider.value);
     const folded=foldKeyAngle(angle,event.key,event.shiftKey);
-    if(folded!==null) {
+    if(folded!==null && !slider.disabled) {
       event.preventDefault();
       if(folded===angle)return;
       ++generation;
@@ -637,6 +771,7 @@ async function start() {
     creasePreset[geometry]=next;
     update(Number(slider.value));
   });
+  applyMaterialPreset(geometrySelector.value === 'butterfly' ? butterflyConfig : config);
   update(90);
   function resize() {
     const { width, height } = viewport.getBoundingClientRect();
