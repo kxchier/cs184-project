@@ -20,7 +20,7 @@ import {pageDirections} from '../../../viewer/boxes.js';
 const rootUrl=new URL('../../../',import.meta.url), root=fileURLToPath(rootUrl), here=new URL('./',import.meta.url);
 const config=JSON.parse(readFileSync(new URL('configs/house.json',rootUrl)));
 const resolutions=[2,4,8], openings=[60,90,120], k=3e-4, gravity=[0,0,-9.81];
-const material={...defaultMaterial,...config.material_defaults}, settings={...defaultSolver,...config.solver_settings};
+const material={...defaultMaterial,...config.material_defaults}, settings={...defaultSolver,...config.solver_settings,preconditioner:'none'}; // as recorded
 // Probes, in the order houseTopology lists them.
 const probes=['front_corner','back_corner','front_hip','back_hip','backdrop_ridge'];
 // Fold groups for the energy split.

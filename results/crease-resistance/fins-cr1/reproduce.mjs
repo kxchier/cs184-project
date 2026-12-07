@@ -25,7 +25,7 @@ const rootUrl=new URL('../../../',import.meta.url), root=fileURLToPath(rootUrl),
 const config=JSON.parse(readFileSync(new URL('configs/fins.json',rootUrl)));
 const fins=config.geometry.fins;
 const resolutions=[2,4], openings=[60,90,120], k=3e-4, gravity=[0,0,-9.81];
-const material={...defaultMaterial,...config.material_defaults}, settings={...defaultSolver,...config.solver_settings};
+const material={...defaultMaterial,...config.material_defaults}, settings={...defaultSolver,...config.solver_settings,preconditioner:'none'}; // as recorded
 const standardTolerance=settings.residual_tolerance_N_m2;
 // Relaxed tolerance and larger iteration budget per resolution (see the header).
 const toleranceFor=n=>n===2?standardTolerance:0.01;

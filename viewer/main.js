@@ -81,7 +81,10 @@ async function start() {
   controls.maxDistance = size * 15;
   function resetCamera() {
     const selected=document.querySelector('#geometry-type').value;
-    if(selected==='bird') {
+    if(selected==='linkage') {
+      camera.position.set(size * 2.6, -size * 1.3, size * 2.5);
+      controls.target.set(0, size * 0.55, size * 0.25);
+    } else if(selected==='bird') {
       // From in front of and above the fixed bottom page, as in the reference
       // photos: spine on the left, the bird flying to the right. The strip is
       // full size (3 1/4 in), so the camera sits close.
@@ -425,17 +428,20 @@ async function start() {
     const p=sampleMarkers(mesh,positions);
     [p.left_wing_tip,p.right_wing_tip].forEach((tip,i)=>{hinges[i].visible=mesh.geometry_type==='triangle';if(hinges[i].visible)setLine(hinges[i],p.spine_origin,tip);});
     hinges[2].visible=false;freeEdges.forEach(edge=>edge.visible=false);
-    setCurve(curves[0],mesh.ridge,positions);
-    curves.slice(1).forEach((curve,side)=>setCurve(curve,mesh.free_boundaries[side]??[],positions));
+    setCurve(curves[0],mesh.ridge,displayPositions);
+    curves.slice(1).forEach((curve,side)=>setCurve(curve,mesh.free_boundaries[side]??[],displayPositions));
     // The house's smoke strip is hidden under the page and inside the wall:
     // draw it on top, as an x-ray line.
     curves[1].material.depthTest=mesh.geometry_type!=='house';curves[1].renderOrder=mesh.geometry_type==='house'?2:0;
     if(mesh.corner_edges) {
       // Each fold is a polyline through its mesh vertices so bent folds stay attached.
       const folds=[...mesh.attachment_edges,...mesh.corner_edges].flatMap(ids=>ids.slice(1).flatMap((id,i)=>[ids[i],id]));
-      boxFolds.geometry.setAttribute('position',new THREE.Float32BufferAttribute(folds.flatMap(id=>positions.slice(id*3,id*3+3)),3));
+      boxFolds.geometry.setAttribute('position',new THREE.Float32BufferAttribute(folds.flatMap(id=>displayPositions.slice(id*3,id*3+3)),3));
       boxFolds.geometry.computeBoundingSphere();
     }
+    renderLandmarks(p);
+  }
+  function renderLandmarks(p) {
     for(const landmark of landmarks) {
       const {key,marker,row}=landmark;
       landmark.available=Boolean(p[key]);
@@ -509,7 +515,10 @@ async function start() {
         return;
       }
       const resolution=Number(resolutionSelector.value);
-      const activeConfig=configs[geometryType];
+      // The triangle's attachment angle β comes from its selector.
+      const activeConfig=geometryType==='triangle'
+        ?{...config,geometry:{...config.geometry,crease_angle_deg:Number(attachmentAngle.value)}}
+        :configs[geometryType];
       const activeGeometry=activeConfig.geometry;
       tabControls.hidden=geometryType!=='house'||modelMode.value==='flexible';
       document.querySelector('#legend-left').textContent=geometryType==='house'?'House, roof and chimney (printed colours)':geometryType==='fins'?'Left fin halves':geometryType==='bird'?'Bird body and strip':geometryType==='eiffel'?'Walls and fins A':geometryType==='pyramid'?'Cube faces A':geometryType==='boxes'?'Box tops':'Left wing';
@@ -669,9 +678,16 @@ async function start() {
     bending: 'bending_stiffness_N_m',
     stretching: 'stretching_modulus_N_m',
   };
+  // "Geometry default" is printer paper for the triangle, cardstock for the
+  // butterfly, and each other model's own material_defaults (the presets its
+  // crease studies use).
+  function geometryMaterial(config) {
+    if (config === butterflyConfig) return materialPresets.cardstock;
+    if (config === configs.triangle) return materialPresets.printer;
+    return { ...defaultMaterial, ...config.material_defaults };
+  }
   function applyMaterialPreset(config) {
-    materialPreset = materialPresets[presetSelector.value] ??
-      (config === butterflyConfig ? materialPresets.cardstock : materialPresets.printer);
+    materialPreset = materialPresets[presetSelector.value] ?? geometryMaterial(config);
     const material = materialPreset;
     for (const [id, property] of Object.entries(materialFields)) {
       document.getElementById(id).value = material[property];
@@ -681,7 +697,7 @@ async function start() {
     if (materialPresets[presetSelector.value]?.membrane_model === 'neo_hookean') {
       creasePreset[geometrySelector.value] = 0;
     }
-    applyMaterialPreset(geometrySelector.value === 'butterfly' ? butterflyConfig : config);
+    applyMaterialPreset(configs[geometrySelector.value] ?? config);
     update(Number(exact.value));
   });
   for (const id of Object.keys(materialFields)) {
@@ -702,17 +718,17 @@ async function start() {
   for(const id of ['model-mode','mass','bending','stretching','resolution','gravity']) document.querySelector('#'+id).addEventListener('change',()=>update(Number(exact.value)));
   let previousGeometry=geometrySelector.value;
   document.querySelector('#geometry-type').addEventListener('change',()=>{
-    const selected=configs[document.querySelector('#geometry-type').value];
+    const selected=configs[geometrySelector.value];
     syncModelMode();
     // The pyramid and tower open at 180°, their designed shape, and the bird at
-    // 150°; leaving them returns to 90°.
-    const opening=selected.default_opening_deg??(configs[previousGeometry].default_opening_deg!==undefined?90:Number(exact.value));
+    // 150°; leaving them returns to 90°. The kite has no config of its own.
+    const opening=selected?.default_opening_deg??(configs[previousGeometry]?.default_opening_deg!==undefined?90:Number(exact.value));
     previousGeometry=geometrySelector.value;
-    resolutionSelector.value=selected.mesh_resolution??4;
-    const preset={...defaultMaterial,...selected.material_defaults};
-    document.querySelector('#mass').value=preset.mass_per_area_kg_m2;
-    document.querySelector('#bending').value=preset.bending_stiffness_N_m;
-    document.querySelector('#stretching').value=preset.stretching_modulus_N_m;
+    if(selected) {
+      resolutionSelector.value=selected.mesh_resolution??4;
+      if(presetSelector.value==='custom') presetSelector.value='geometry';
+      applyMaterialPreset(selected);
+    }
     update(opening);resetCamera();
   });
   document.querySelector('#reference-overlay').addEventListener('change',()=>applyVisibility());
@@ -771,7 +787,7 @@ async function start() {
     creasePreset[geometry]=next;
     update(Number(slider.value));
   });
-  applyMaterialPreset(geometrySelector.value === 'butterfly' ? butterflyConfig : config);
+  applyMaterialPreset(configs[geometrySelector.value] ?? config);
   update(90);
   function resize() {
     const { width, height } = viewport.getBoundingClientRect();

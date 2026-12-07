@@ -47,7 +47,7 @@ test('Butterfly n=2 OFF and ON reproduce all saved converged cases',()=>{
     let off;
     for(const stiffness of [0,k]) {
       const expected=saved.records.find(r=>r.subdivisions_per_base_edge===2&&r.book_opening_deg===angle&&r.crease_stiffness_N_rad2===stiffness);
-      const result=equilibrium(mesh,{...material,crease_stiffness_N_rad2:stiffness},settings);
+      const result=equilibrium(mesh,{...material,crease_stiffness_N_rad2:stiffness},{...settings,preconditioner:'none'}); // saved records: unpreconditioned solver
       assert.ok(result.converged);
       const report=makeReport(config,angle,mesh,{...material,crease_stiffness_N_rad2:stiffness},settings,result,0);
       assert.equal(JSON.parse(JSON.stringify(report)).material.crease_stiffness_N_rad2,stiffness);

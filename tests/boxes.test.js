@@ -144,13 +144,15 @@ test('box crease gradient matches central differences on free hinge coordinates'
  }
 });
 
+// Saved crease records were produced with the unpreconditioned solver.
+const legacySolver={...defaultSolver,preconditioner:'none'};
 test('box n=2 OFF and ON pairs reproduce the saved crease measurements',()=>{
  // Tolerances allow for floating-point differences between machines.
  for(const angle of [60,90,120]) {
   const m=buildMesh(config,angle,2,'boxes');
   for(const stiffness of [0,k]) {
    const expected=saved.records.find(r=>r.subdivisions_per_edge===2&&r.book_opening_deg===angle&&r.crease_stiffness_N_rad2===stiffness);
-   const mat={...defaultMaterial,crease_stiffness_N_rad2:stiffness},r=equilibrium(m,mat,defaultSolver);
+   const mat={...defaultMaterial,crease_stiffness_N_rad2:stiffness},r=equilibrium(m,mat,legacySolver);
    assert.ok(r.converged);
    assert.ok(Math.abs(evaluateCrease(m,r.positions,stiffness).energy-expected.crease_energy_J)<1e-9);
    m.corner_probes.forEach((ids,b)=>{
@@ -174,7 +176,7 @@ test('viewer corner-opening measure equals the book angle when rigid and matches
  const v=buildMesh(triangle,90,4);
  assert.equal(measureCornerOpenings(v,v.reference),null);
  assert.ok(Number.isFinite(measureTipDihedral(v,v.reference)));
- const m=buildMesh(config,90,2,'boxes'),r=equilibrium(m,defaultMaterial,defaultSolver);
+ const m=buildMesh(config,90,2,'boxes'),r=equilibrium(m,defaultMaterial,legacySolver);
  const expected=saved.records.find(e=>e.subdivisions_per_edge===2&&e.book_opening_deg===90&&e.crease_stiffness_N_rad2===0);
  measureCornerOpenings(m,r.positions).forEach((a,b)=>assert.ok(Math.abs(a*180/Math.PI-expected[`box${b+1}_corner_opening_deg`])<1e-3));
 });

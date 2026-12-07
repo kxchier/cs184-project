@@ -14,7 +14,7 @@ const root=fileURLToPath(new URL('../../../',import.meta.url));
 const here=new URL('./',import.meta.url);
 const config=JSON.parse(readFileSync(new URL('configs/boxes.json',`file:///${root.replaceAll('\\','/')}`)));
 const resolutions=[2,4,8], openings=[60,90,120], k=3e-4, gravity=[0,0,-9.81];
-const material={...defaultMaterial,...config.material_defaults}, settings={...defaultSolver,...config.solver_settings};
+const material={...defaultMaterial,...config.material_defaults}, settings={...defaultSolver,...config.solver_settings,preconditioner:'none'}; // as recorded
 const flags=process.argv.slice(2).filter(a=>a.startsWith('--')), args=process.argv.slice(2).filter(a=>!a.startsWith('--')).map(Number);
 assert.ok(args.length===0||(args.length===2&&resolutions.includes(args[0])&&openings.includes(args[1])),'Usage: node reproduce.mjs [2|4|8 60|90|120] [--write]');
 const write=flags.includes('--write');

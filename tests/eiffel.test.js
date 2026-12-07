@@ -181,7 +181,7 @@ test('tower n=2 OFF and ON pairs reproduce the saved crease measurements',{skip:
   const m=buildMesh(config,angle,2,'eiffel');
   for(const stiffness of [0,k]) {
    const expected=saved.records.find(r=>r.subdivisions_per_edge===2&&r.book_opening_deg===angle&&r.crease_stiffness_N_rad2===stiffness);
-   const mat={...material,crease_stiffness_N_rad2:stiffness},r=equilibrium(m,mat,settings);
+   const mat={...material,crease_stiffness_N_rad2:stiffness},r=equilibrium(m,mat,{...settings,preconditioner:'none'}); // saved records: unpreconditioned solver
    assert.ok(r.converged);
    assert.ok(Math.abs(evaluateCrease(m,r.positions,stiffness).energy-expected.crease_energy_J)<1e-9);
    measureCornerOpenings(m,r.positions).forEach((a,c)=>
