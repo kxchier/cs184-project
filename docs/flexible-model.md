@@ -128,7 +128,9 @@ In this mode the solver also guards against three failure cases:
 
 - **Long steps:** each step's largest vertex move is capped at a quarter of the
   mean edge length.
-- **Page contact:** vertices held against a page move only along it.
+- **Page contact:** vertices held against a page move only along it. Each
+  page is tested separately, so a vertex on the spine, held by both pages,
+  moves only along the spine.
 - **Round-off:** the line search also accepts Hager and Zhang's approximate
   Wolfe step, because stiff sheets reach the round-off floor of the energy
   before the force tolerance.

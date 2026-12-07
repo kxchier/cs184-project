@@ -502,16 +502,21 @@ export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, g
   // moved a tenth of a mean edge from where it was built: rotated stiff panels
   // must also slide in-plane, which only the current tangent knows.
   const preconditioned=(settings.preconditioner??'rest_hessian')!=='none';
+  // Each page is tested on its own: a vertex on the spine touches both.
+  const pages=cosine===0?[1]:[1,-1];
   const touching=(positions,g)=>{
     const contacts=[];
     for(let i=0;i<positions.length;i+=3) {
       if(pinned.has(i/3)) continue;
-      const side=Math.sign(positions[i])||1,normal=[-side*cosine,0,sine];
-      const gap=sine*positions[i+2]-cosine*Math.abs(positions[i]);
-      if(gap<=1e-12&&dot(normal,g.slice(i,i+3))>0) contacts.push({id:i/3,normal});
+      for(const side of pages) {
+        const normal=[-side*cosine,0,sine];
+        const gap=sine*positions[i+2]-side*cosine*positions[i];
+        if(gap<=1e-12&&dot(normal,g.slice(i,i+3))>0) contacts.push({id:i/3,side,normal});
+      }
     }
     return contacts;
   };
+  const contactKey=list=>list.map(c=>c.id*2+(c.side>0)).join();
   let contacts=preconditioned?touching(x,current.gradient):[];
   let precondition=preconditioned?restPreconditioner(mesh,material,x,contacts):null,linearization=x;
   // Hinge motions have almost no elastic stiffness, so a preconditioned step
@@ -521,8 +526,11 @@ export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, g
   const maxMove=0.25*edgeLengths.reduce((s,v)=>s+v,0)/edgeLengths.length;
   const capped=direction=>{
     if(!precondition) return direction;
-    // Vertices held against a page move only along it.
-    for(const {id,normal} of contacts) {
+    // Vertices held against a page move only along it; on the spine,
+    // held by both pages, they move only along the spine.
+    for(let c=0;c<contacts.length;c++) {
+      const {id,normal}=contacts[c];
+      if(contacts[c+1]?.id===id) {direction[3*id]=0;direction[3*id+2]=0;c++;continue;}
       const along=direction[3*id]*normal[0]+direction[3*id+2]*normal[2];
       direction[3*id]-=along*normal[0];direction[3*id+2]-=along*normal[2];
     }
@@ -604,11 +612,11 @@ export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, g
       let moved=0;
       for(let i=0;i<x.length;i+=3) moved=Math.max(moved,Math.hypot(x[i]-linearization[i],x[i+1]-linearization[i+1],x[i+2]-linearization[i+2]));
       const touched=touching(x,current.gradient);
-      if(shortened||moved>0.4*maxMove||touched.map(c=>c.id).join()!==contacts.map(c=>c.id).join()) {
+      if(shortened||moved>0.4*maxMove||contactKey(touched)!==contactKey(contacts)) {
         contacts=touched;precondition=restPreconditioner(mesh,material,x,contacts);linearization=x;
       }
     }
-    if(iteration%25===0) yield {iteration:iteration+1,residual_N_m2:residual(grad),preconditioned:!!precondition};
+    if(iteration%25===0) yield {iteration:iteration+1,residual_N_m2:residual(grad)};
   }
   const res=residual(grad);
   return { positions:x, iterations:iteration, residual_N_m2:res, converged:res<=settings.residual_tolerance_N_m2,
