@@ -22,13 +22,26 @@ const cot = (a,b) => dot(a,b)/norm(cross(a,b));
 export function supportsButterflyCrease(resolution,mounting) {
   return resolution===2&&mounting==='spine_root_support';
 }
-// Crease springs: the O–C ridge of the triangle and the n=2 butterfly, the
-// three parallel folds of every box, and every pyramid tube fold and page hinge.
-const creaseApplies=mesh=>mesh.geometry_type==='triangle'||mesh.geometry_type==='boxes'||mesh.geometry_type==='pyramid'||mesh.geometry_type==='eiffel'||mesh.geometry_type==='fins'||mesh.geometry_type==='house'||
-  (mesh.geometry_type==='butterfly'&&supportsButterflyCrease(mesh.resolution,mesh.mounting));
+const flexibleModels=new Map();
+const legacyOrientation=Symbol('legacy fold orientation');
+
+// A model provides a topology function and its fixed rest-pose opening.
+export function registerFlexibleModel(id, definition) {
+  if(typeof id!=='string'||!/^[a-z][a-z0-9-]*$/.test(id)||flexibleModels.has(id)||['triangle','butterfly','boxes','pyramid','eiffel','fins','bird','house','linkage'].includes(id))
+    throw Error('Invalid or duplicate flexible model');
+  if(typeof definition?.topology!=='function'||!Number.isFinite(definition.restOpening))
+    throw Error('A flexible model needs topology and a finite rest opening');
+  flexibleModels.set(id,definition);
+}
+
+export function registeredFlexibleModels() { return [...flexibleModels.entries()]; }
+
+export const hasCreaseCapability = mesh => mesh?.creaseEnabled!==false && Boolean(mesh?.creases?.some(hinge=>(hinge.stiffness_scale??1)>0));
 
 export function buildMesh(config, angle, resolution = 4, geometryType = 'triangle') {
   if (!Number.isInteger(resolution) || resolution < 2 || resolution > 24) throw Error('Resolution must be an integer from 2 to 24');
+  const model=flexibleModels.get(geometryType);
+  if(model) return buildLatticeMesh(model.topology,config,angle,resolution,model.mounting??geometryType,geometryType,model.restOpening);
   if(geometryType==='boxes')return buildBoxMesh(config,angle,resolution);
   if(geometryType==='pyramid')return buildLatticeMesh(pyramidTopology,config,angle,resolution,'box_pyramid','pyramid');
   if(geometryType==='eiffel')return buildLatticeMesh(eiffelTopology,config,angle,resolution,'eiffel_lattice','eiffel');
@@ -129,28 +142,52 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
 }
 
 // The declared edge orders the hinge. Its left face traverses b to a.
-export function registerCreases({reference,triangles}, declarations) {
+export function registerCreases({reference,triangles,edges}, declarations, rest=undefined) {
   const seen=new Set();
   const validVertex=id=>Number.isInteger(id)&&id>=0&&3*id+2<reference.length;
-  return declarations.map(({edge,rest_rad,id})=>{
+  return declarations.map(({edge,rest_rad,id,seam,facePair,stiffness_scale,box,fold,[legacyOrientation]:legacy})=>{
     if(!Array.isArray(edge)||edge.length!==2) throw Error('Crease edge must contain two vertex indices');
     const [a,b]=edge;
     const key=[Math.min(a,b),Math.max(a,b)].join(',');
-    if(!validVertex(a)||!validVertex(b)||a===b||seen.has(key))
+    if(!validVertex(a)||!validVertex(b)||a===b)
       throw Error('Invalid or duplicate crease edge '+key);
-    seen.add(key);
     if(rest_rad!==undefined&&!Number.isFinite(rest_rad)) throw Error('Invalid crease rest angle');
-    const faces=triangles.filter(({ids})=>ids.includes(a)&&ids.includes(b));
+    if(stiffness_scale!==undefined&&(!Number.isFinite(stiffness_scale)||stiffness_scale<0))
+      throw Error('Invalid crease stiffness scale');
+    let faces=edges ? (edges.get(key)??[]).map(({ti})=>triangles[ti])
+      : triangles.filter(({ids})=>ids.includes(a)&&ids.includes(b));
+    let ordered;
+    if(facePair!==undefined) {
+      if(!Array.isArray(facePair)||facePair.length!==2||facePair.some(face=>face==null)||facePair[0]===facePair[1])
+        throw Error('Invalid crease face pair at edge '+key);
+      ordered=facePair.map(face=>faces.filter(candidate=>candidate.face===face));
+      if(ordered.some(matches=>matches.length!==1))
+        throw Error('Ambiguous crease face pair at edge '+key);
+      faces=ordered.flat();
+    }
     if(faces.length!==2||faces.some(({ids,panel})=>ids.length!==3||
       new Set(ids).size!==3||!ids.every(validVertex)||panel==null)||faces[0].panel===faces[1].panel)
       throw Error('Crease must join exactly two distinct panels at edge '+key);
-    const left=faces.find(({ids})=>ids[(ids.indexOf(b)+1)%3]===a);
-    const right=faces.find(({ids})=>ids[(ids.indexOf(a)+1)%3]===b);
-    if(!left||!right) throw Error('Inconsistent winding at crease edge '+key);
+    const [left,right]=ordered ? faces : [
+      faces.find(({ids})=>ids[(ids.indexOf(b)+1)%3]===a),
+      faces.find(({ids})=>ids[(ids.indexOf(a)+1)%3]===b),
+    ];
+    if(!left||!right||(!legacy&&(left.ids[(left.ids.indexOf(b)+1)%3]!==a||
+        right.ids[(right.ids.indexOf(a)+1)%3]!==b))) throw Error('Inconsistent winding at crease edge '+key);
     const ids=[a,b,left.ids.find(i=>i!==a&&i!==b),right.ids.find(i=>i!==a&&i!==b)];
     const hinge=dihedral(...ids.map(i=>point(reference,i)));
     if(new Set(ids).size!==4||!hinge) throw Error('Degenerate crease edge '+key);
-    return {ids,length_m:hinge.le,...(rest_rad===undefined?{}:{rest_rad}),...(id===undefined?{}:{id})};
+    const stencilKey=key+':'+[ids[2],ids[3]].sort((u,v)=>u-v).join(',');
+    if(seen.has(stencilKey)) throw Error('Invalid or duplicate crease edge '+key);
+    seen.add(stencilKey);
+    if(rest_rad===undefined&&rest) {
+      rest_rad=dihedral(...ids.map(i=>rest[i]))?.angle;
+      if(!Number.isFinite(rest_rad)) throw Error('Degenerate crease rest pose at edge '+key);
+    }
+    return {ids,length_m:hinge.le,...(rest_rad===undefined?{}:{rest_rad}),
+      ...(id===undefined?{}:{id}),...(seam===undefined?{}:{seam}),
+      ...(box===undefined?{}:{box}),...(fold===undefined?{}:{fold}),
+      ...(facePair===undefined?{}:{facePair}),...(stiffness_scale===undefined?{}:{stiffness_scale})};
   });
 }
 
@@ -163,15 +200,16 @@ function buildBoxMesh(config, angle, resolution) {
   // (top|front) and floor fold (front|tab). Each rest angle is that segment's
   // dihedral in the rigid 90° box, where the strip is creased as designed.
   const rest=boxTopology(config,90,resolution).vertices;
-  const creases=topology.corner_edges.flatMap((corner,box)=>[
+  const declarations=topology.corner_edges.flatMap((corner,box)=>[
     ['back',topology.attachment_edges[2*box],[2,0]],['corner',corner,[0,1]],['floor',topology.attachment_edges[2*box+1],[1,2]],
-  ].flatMap(([fold,line,[left,right]])=>line.slice(1).map((b,t)=>{
+  ].flatMap(([fold,line,panels])=>line.slice(1).map((b,t)=>{
     const a=line[t],adjacent=edges.get([Math.min(a,b),Math.max(a,b)].join(','));
-    const ids=[a,b,adjacent.find(f=>f.panel===left).opp,adjacent.find(f=>f.panel===right).opp];
-    const rest_rad=dihedral(...ids.map(id=>rest[id]))?.angle;
-    if(!Number.isFinite(rest_rad))throw Error('Invalid box crease reference');
-    return {ids,length_m:norm(sub(topology.vertices[b],topology.vertices[a])),rest_rad,box,fold};
+    return {edge:[a,b],box,fold,[legacyOrientation]:true,facePair:panels.map(panel=>adjacent.find(f=>f.panel===panel)?.ti)};
   })));
+  // Box strips have panel numbers shared by all boxes. Triangle indices
+  // identify their incident material faces without welding separate boxes.
+  const faces=topology.triangles.map((triangle,face)=>({...triangle,face}));
+  const creases=registerCreases({reference,triangles:faces,edges},declarations,rest);
   return {openingAngle:angle,resolution,mounting:'parallel_fold',geometry_type:'boxes',reference,triangles:topology.triangles,membranes,bends,areas,creases,corner_probes:topology.corner_probes,
     pins:topology.pins,ridge:[],maps:[],markers:topology.markers,uv:[],attachment_edges:topology.attachment_edges,
     free_boundaries:[],corner_edges:topology.corner_edges,tab_edges:topology.tab_edges,outline_uv:[]};
@@ -182,23 +220,55 @@ function buildBoxMesh(config, angle, resolution) {
 // Creases: every segment of every fold the topology lists. Each rest angle is
 // that segment's dihedral in the rigid model at crease_rest_opening_deg (180°:
 // the shape as designed and creased).
-function buildLatticeMesh(topologyOf, config, angle, resolution, mounting, geometryType) {
+function buildLatticeMesh(topologyOf, config, angle, resolution, mounting, geometryType,
+    restOpening=config.crease_rest_opening_deg) {
   const topology=topologyOf(config,angle,resolution);
+  if(flexibleModels.has(geometryType)) validateFlexibleTopology(topology);
   const {reference,areas,edges,membranes,bends}=elasticTerms(topology.vertices,topology.triangles);
-  const rest=topologyOf(config,config.crease_rest_opening_deg,resolution).vertices;
-  // Glued edges carry three or four walls; each fold uses the two it joins.
-  const creases=topology.folds.flatMap(({line,box,fold,faces})=>line.slice(1).map((b,t)=>{
-    const a=line[t],adjacent=edges.get([Math.min(a,b),Math.max(a,b)].join(','))?.filter(f=>faces.includes(topology.triangles[f.ti].face));
-    if(adjacent?.length!==2||adjacent[0].panel===adjacent[1].panel)throw Error(`Invalid ${geometryType} fold`);
-    const [left,right]=[...adjacent].sort((u,v)=>u.panel-v.panel);
-    const ids=[a,b,left.opp,right.opp];
-    const rest_rad=dihedral(...ids.map(id=>rest[id]))?.angle;
-    if(!Number.isFinite(rest_rad))throw Error(`Invalid ${geometryType} crease reference`);
-    return {ids,length_m:norm(sub(topology.vertices[b],topology.vertices[a])),rest_rad,box,fold};
+  const declarations=topology.physicalFolds??[];
+  const legacyFolds=topology.folds??[];
+  const needsRest=legacyFolds.length||declarations.some(hinge=>hinge.rest_rad===undefined);
+  const rest=needsRest?topologyOf(config,restOpening,resolution).vertices:undefined;
+  // Legacy lattice declarations order joined faces by panel. Retain that
+  // signed convention when passing the explicit pair to the shared validator.
+  const segments=legacyFolds.flatMap(({line,box,fold,faces})=>line.slice(1).map((b,t)=>{
+    const a=line[t], adjacent=edges.get([Math.min(a,b),Math.max(a,b)].join(','))??[];
+    const ordered=adjacent.filter(f=>faces.includes(topology.triangles[f.ti].face)).sort((u,v)=>u.panel-v.panel);
+    if(ordered.length!==2) throw Error('Ambiguous crease face pair');
+    return {edge:[a,b],[legacyOrientation]:true,facePair:ordered.map(f=>topology.triangles[f.ti].face),box,fold};
   }));
-  return {openingAngle:angle,resolution,mounting,geometry_type:geometryType,reference,triangles:topology.triangles,membranes,bends,areas,creases,corner_probes:topology.corner_probes,
-    pins:topology.pins,ridge:[],maps:[],markers:topology.markers,uv:[],attachment_edges:topology.attachment_edges,
+  // A cross-panel triangulation edge alone is not proof of a physical fold.
+  // Only explicit edges or the model's tagged physical fold paths are consumed.
+  const creases=registerCreases({reference,triangles:topology.triangles,edges},
+    [...segments,...declarations],rest);
+  return {openingAngle:angle,resolution,mounting,geometry_type:geometryType,reference,triangles:topology.triangles,membranes,bends,areas,creases,
+    creaseEnabled:topology.creaseEnabled??geometryType!=='bird',corner_probes:topology.corner_probes,
+    pins:topology.pins,ridge:[],maps:[],markers:topology.markers??[],uv:[],attachment_edges:topology.attachment_edges??[],
     free_boundaries:[],corner_edges:topology.corner_edges,tab_edges:topology.tab_edges,outline_uv:[]};
+}
+
+function validateFlexibleTopology({vertices,triangles,pins,attachment_edges=[]}) {
+  if(!Array.isArray(vertices)||!vertices.length||vertices.some(v=>!Array.isArray(v)||v.length!==3||!v.every(Number.isFinite)))
+    throw Error('Flexible topology needs finite three-dimensional vertices');
+  const index=id=>Number.isInteger(id)&&id>=0&&id<vertices.length;
+  if(!Array.isArray(pins)||!pins.every(index)||new Set(pins).size!==pins.length)
+    throw Error('Invalid pinned vertices');
+  const pinned=new Set(pins);
+  if(!Array.isArray(attachment_edges)||!attachment_edges.every(edge=>Array.isArray(edge)&&edge.every(id=>pinned.has(id))))
+    throw Error('Attachment paths must reference pinned vertices');
+  if(!Array.isArray(triangles)||!triangles.length) throw Error('Flexible topology needs triangles');
+  const seen=new Set(), used=new Set();
+  for(const {ids,panel} of triangles) {
+    if(!Array.isArray(ids)||ids.length!==3||!ids.every(index)||new Set(ids).size!==3||panel==null)
+      throw Error('Invalid flexible triangle');
+    const key=[...ids].sort((a,b)=>a-b).join(',');
+    if(seen.has(key)) throw Error('Duplicate flexible triangle');
+    seen.add(key);
+    ids.forEach(id=>used.add(id));
+    const [a,b,c]=ids.map(id=>vertices[id]);
+    if(!(norm(cross(sub(b,a),sub(c,a)))>0)) throw Error('Degenerate flexible triangle');
+  }
+  if(used.size!==vertices.length) throw Error('Unreferenced flexible vertex');
 }
 
 function elasticTerms(vertices, triangles) {
@@ -277,6 +347,10 @@ export function measureTipDihedral(mesh, positions) {
   return tip ? dihedral(...tip.ids.map(id=>point(positions,id)))?.angle ?? null : null;
 }
 
+export function measureCreases(mesh,positions) {
+  return (mesh.creases??[]).map(hinge=>dihedral(...hinge.ids.map(id=>point(positions,id)))?.angle??null);
+}
+
 function creaseStiffness(material) {
   const k=material.crease_stiffness_N_rad2===undefined?0:material.crease_stiffness_N_rad2;
   if(!Number.isFinite(k) || k<0) throw Error('Invalid crease_stiffness_N_rad2');
@@ -289,7 +363,8 @@ export function evaluateCrease(mesh,x,k) {
   let energy=0;
   if(k===0) return {energy,gradient,hinges};
   if(!mesh.creases?.length) throw Error('Invalid crease reference');
-  for(const {ids,length_m:length,rest_rad=mesh.restDihedral} of mesh.creases) {
+  for(const {ids,length_m:length,rest_rad=mesh.restDihedral,stiffness_scale=1} of mesh.creases) {
+    if(stiffness_scale===0) continue;
     if(!Number.isFinite(rest_rad)) throw Error('Invalid crease reference');
     const h=dihedral(...ids.map(id=>point(x,id)));
     if(!h) return {energy:Infinity,gradient:null,hinges:[]};
@@ -297,7 +372,7 @@ export function evaluateCrease(mesh,x,k) {
     const delta=Math.atan2(Math.sin(difference),Math.cos(difference));
     // Squared wrapped displacement has no unique derivative at ±π.
     if(Math.PI-Math.abs(delta)<=32*Number.EPSILON) return {energy:Infinity,gradient:null,hinges:[]};
-    const stiffness=k*length, derivative=stiffness*delta;
+    const stiffness=k*length*stiffness_scale, derivative=stiffness*delta;
     energy+=derivative*delta/2;
     hinges.push({angle_rad:h.angle, displacement_rad:delta, torque_N_m:-derivative});
 
@@ -370,7 +445,7 @@ export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
     const mass=area*material.mass_per_area_kg_m2;
     for(let k=0;k<3;k++) {energy-=mass*gravity[k]*x[i*3+k];gradient[i*3+k]-=mass*gravity[k];}
   });
-  const k=mesh.creases?.length?creaseStiffness(material):0;
+  const k=hasCreaseCapability(mesh)?creaseStiffness(material):0;
   if(k!==0) {
     const crease=evaluateCrease(mesh,x,k);
     if(!Number.isFinite(crease.energy)) return {energy:Infinity,gradient:null};
@@ -419,15 +494,16 @@ export function restPreconditioner(mesh,material,x=mesh.reference,contacts=[]) {
     const coefficient=material.bending_stiffness_N_m*factor;
     for(let i=0;i<4;i++) for(let j=0;j<4;j++) for(let k=0;k<3;k++) add(ids[i],ids[j],k,k,coefficient*K[i]*K[j]);
   }
-  const kc=creaseApplies(mesh)?creaseStiffness(material):0;
-  if(kc>0) for(const {ids,length_m:length} of mesh.creases) {
+  const kc=hasCreaseCapability(mesh)?creaseStiffness(material):0;
+  if(kc>0) for(const {ids,length_m:length,stiffness_scale=1} of mesh.creases) {
+    if(stiffness_scale===0) continue;
     const h=1e-6*length,g=[];
     for(const id of ids) for(let k=0;k<3;k++) {
       const plus=[...x],minus=[...x];plus[id*3+k]+=h;minus[id*3+k]-=h;
       const ap=dihedral(...ids.map(i=>point(plus,i))),am=dihedral(...ids.map(i=>point(minus,i)));
       g.push(ap&&am?Math.atan2(Math.sin(ap.angle-am.angle),Math.cos(ap.angle-am.angle))/(2*h):0);
     }
-    addOuter(ids,g,kc*length);
+    addOuter(ids,g,kc*length*stiffness_scale);
   }
   // Reverse Cuthill-McKee order of the free vertices keeps the factor banded.
   const neighbours=Array.from({length:V},()=>[]);
@@ -664,8 +740,14 @@ export function diagnostics(mesh,x) {
 }
 export function makeReport(config,angle,mesh,material,settings,result,computationMs,gravity=[0,0,-9.81]) {
   const reference=sampleMarkers(mesh,mesh.reference),deformed=sampleMarkers(mesh,result.positions);
-  const stiffness=mesh.creases?.length?creaseStiffness(material):0;
-  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:['parallel_fold','box_pyramid','eiffel_lattice','hollow_fins','waterbomb_strip_bird','house_smoke_tab','house_box'].includes(mesh.mounting)?null:angle,geometry_type:mesh.geometry_type,model:material.membrane_model==='neo_hookean'?'quadratic_bending_neo_hookean':'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
+  const stiffness=hasCreaseCapability(mesh)?creaseStiffness(material):0;
+  const creaseAngles=measureCreases(mesh,result.positions);
+  const reportedCreases=(mesh.creases??[]).map(({ids,rest_rad=mesh.restDihedral,stiffness_scale=1,...hinge},i)=>({
+    ...hinge,vertex_ids:ids,rest_rad,stiffness_scale,stiffness_N_rad2:stiffness*stiffness_scale,segment_stiffness_N_m_rad2:stiffness*stiffness_scale*hinge.length_m,
+    measurement_status:result.converged ? (creaseAngles[i]===null?'undefined':'available') : 'unconverged',
+    ...(result.converged&&creaseAngles[i]!==null?{signed_dihedral_rad:creaseAngles[i]}:{}),
+  }));
+  return {schema_version:1,creases:reportedCreases,mounting:mesh.mounting,wing_opening_angle_deg:flexibleModels.has(mesh.geometry_type)?null:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:['parallel_fold','box_pyramid','eiffel_lattice','hollow_fins','waterbomb_strip_bird','house_smoke_tab','house_box'].includes(mesh.mounting)?null:angle,geometry_type:mesh.geometry_type,model:material.membrane_model==='neo_hookean'?'quadratic_bending_neo_hookean':'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
     material:{...material,crease_stiffness_N_rad2:stiffness},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
     convergence:{converged:result.converged,reason:result.reason,iterations:result.iterations,residual_N_m2:result.residual_N_m2},
     computation_time_ms:computationMs,diagnostics:diagnostics(mesh,result.positions),
@@ -675,11 +757,11 @@ export function makeReport(config,angle,mesh,material,settings,result,computatio
 }
 export function reportCSV(reports) {
   const columns=['book_angle_deg','landmark','reference_x_m','reference_y_m','reference_z_m','deformed_x_m','deformed_y_m','deformed_z_m','displacement_m',
-    'attachment_length_m','ridge_length_m','crease_angle_deg','mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m','poisson_ratio','mesh_resolution','converged','iterations','residual_N_m2','computation_time_ms','frame','model','gravity_x_m_s2','gravity_y_m_s2','gravity_z_m_s2','solver_settings_json','convergence_reason','illustrative_uncalibrated','geometry_type','outline_uv_json','mounting','wing_opening_angle_deg','support_settings_json','crease_stiffness_N_rad2','membrane_model','thickness_m','density_kg_m3','young_modulus_Pa'];
+    'attachment_length_m','ridge_length_m','crease_angle_deg','mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m','poisson_ratio','mesh_resolution','converged','iterations','residual_N_m2','computation_time_ms','frame','model','gravity_x_m_s2','gravity_y_m_s2','gravity_z_m_s2','solver_settings_json','convergence_reason','illustrative_uncalibrated','geometry_type','outline_uv_json','mounting','wing_opening_angle_deg','support_settings_json','crease_stiffness_N_rad2','membrane_model','thickness_m','density_kg_m3','young_modulus_Pa','creases_json'];
   const escape=v=>`"${String(v??'').replaceAll('"','""')}"`;
-  const rows=reports.flatMap(r=>r.landmarks.map(p=>[r.book_angle_deg,p.name,...p.reference_m,...p.deformed_m,p.displacement_m,
-    r.configuration.geometry.attachment_length_m,r.configuration.geometry.ridge_length_m,r.configuration.geometry.crease_angle_deg,
+  const rows=reports.flatMap(r=>(r.landmarks.length?r.landmarks:[{}]).map(p=>[r.book_angle_deg,p.name,...(p.reference_m??Array(3)),...(p.deformed_m??Array(3)),p.displacement_m,
+    r.configuration.geometry?.attachment_length_m,r.configuration.geometry?.ridge_length_m,r.configuration.geometry?.crease_angle_deg,
     r.material.mass_per_area_kg_m2,r.material.bending_stiffness_N_m,r.material.stretching_modulus_N_m,r.material.poisson_ratio,r.mesh_resolution,
-    r.convergence.converged,r.convergence.iterations,r.convergence.residual_N_m2,r.computation_time_ms,r.configuration.frame,r.model,...r.gravity_m_s2,JSON.stringify(r.solver_settings),r.convergence.reason,r.material.illustrative_uncalibrated,r.geometry_type,JSON.stringify(r.mesh.outline_uv),r.mounting,r.wing_opening_angle_deg,JSON.stringify(r.configuration.support??{}),r.material.crease_stiffness_N_rad2,r.material.membrane_model,r.material.thickness_m,r.material.density_kg_m3,r.material.young_modulus_Pa]));
+    r.convergence.converged,r.convergence.iterations,r.convergence.residual_N_m2,r.computation_time_ms,r.configuration.frame,r.model,...r.gravity_m_s2,JSON.stringify(r.solver_settings),r.convergence.reason,r.material.illustrative_uncalibrated,r.geometry_type,JSON.stringify(r.mesh.outline_uv),r.mounting,r.wing_opening_angle_deg,JSON.stringify(r.configuration.support??{}),r.material.crease_stiffness_N_rad2,r.material.membrane_model,r.material.thickness_m,r.material.density_kg_m3,r.material.young_modulus_Pa,JSON.stringify(r.creases??[])]));
   return [columns,...rows].map(row=>row.map(escape).join(',')).join('\n')+'\n';
 }
