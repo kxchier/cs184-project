@@ -312,7 +312,8 @@ async function start() {
   const butterflyFlexible=()=>geometrySelector.value==='butterfly'&&modelMode.value==='flexible';
   const butterflySupported=()=>supportsButterflyCrease(Number(resolutionSelector.value),butterflyConfig.mounting);
   const boxesFlexible=()=>boxLike(geometrySelector.value)&&modelMode.value==='flexible';
-  const creaseActive=()=>modelMode.value==='flexible'&&(geometrySelector.value!=='butterfly'||butterflySupported());
+  const creaseActive=()=>boxesFlexible()||(modelMode.value==='flexible'&&
+    (geometrySelector.value==='triangle'||(butterflyFlexible()&&butterflySupported())));
   // Box-like models compare every corner-fold opening. The arcs feature item 3
   // (box 3, the long top, or the pyramid's top cube), or the tallest middle fin.
   const featuredIndex=()=>geometrySelector.value==='fins'?finsConfig.geometry.fins.length>>1:geometrySelector.value==='house'?0:2;
