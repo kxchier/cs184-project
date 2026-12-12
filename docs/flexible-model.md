@@ -101,6 +101,48 @@ search: start at step 1, halve as needed, allow 40 attempts, and use coefficient
 energy resets the history and falls back to scaled steepest descent.
 Fixed attachment vertices never move during the solve.
 
+**Preconditioning** (`solver_settings.preconditioner`, default
+`'rest_hessian'`). Paper presets make the membrane up to ~1e5 times stiffer
+than bending, which plain L-BFGS cannot resolve within its iteration limit. The
+solver therefore uses a sparse Cholesky factor of a positive-definite Hessian
+approximation as L-BFGS's initial inverse Hessian (`restPreconditioner` in
+`viewer/flexible.js`). That approximation has four parts:
+
+- membrane: the Gauss-Newton part, with the small-strain moduli of the chosen
+  law
+- bending: exact
+- creases: their Gauss-Newton term
+- a 1e-10 diagonal shift
+
+Vertices are ordered by reverse Cuthill-McKee, so the factor stays banded. The
+factor is first built at the rigid pose. It is rebuilt at the current pose:
+
+- whenever the line search shortens a step
+- when the set of vertices pressed against a page changes
+- once the iterate has moved 0.1 mean edge lengths
+
+Rebuilding matters because a rotated stiff panel must also slide in-plane,
+which only the current tangent captures.
+
+In this mode the solver also guards against three failure cases:
+
+- **Long steps:** each step's largest vertex move is capped at a quarter of the
+  mean edge length.
+- **Page contact:** vertices held against a page move only along it. Each
+  page is tested separately, so a vertex on the spine, held by both pages,
+  moves only along the spine.
+- **Round-off:** the line search also accepts Hager and Zhang's approximate
+  Wolfe step, because stiff sheets reach the round-off floor of the energy
+  before the force tolerance.
+
+If the line search still fails, the solve continues unpreconditioned.
+
+`preconditioner: 'none'` restores the earlier solver. The saved crease-study
+packages in `results/crease-resistance/` were produced with it, so their
+`reproduce.mjs` scripts and replay tests request it. The default solver reaches
+the same equilibria within the force tolerance (about 2e-3° on the box corner
+openings).
+
 The solver reports convergence when:
 
     max over free vertices (|∂E/∂xi| / Ai) ≤ 0.005 N/m²

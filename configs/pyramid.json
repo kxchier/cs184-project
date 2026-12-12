@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "name": "box-pyramid-001",
+  "model": "rigid_box_pyramid",
+  "units": "SI",
+  "frame": "spine_y_symmetric_pages_z_up",
+  "geometry": {
+    "description": "Three equal open square tubes in a tumbling-blocks pyramid. Two sit on the spread, one per page, touching at the spine; the third sits behind them on their back edges. Only the two outer front faces are glued, each hinged to its page along a line at 45 degrees to the spine. Cubes are square at 180 degrees and flatten as the book closes.",
+    "side_m": 0.03,
+    "height_m": 0.03,
+    "spine_offset_m": 0.015,
+    "glue_tab_m": 0.008
+  },
+  "material": {},
+  "opening_angles_deg": [
+    0,
+    30,
+    60,
+    90,
+    120,
+    150,
+    180
+  ],
+  "mounting": "box_pyramid",
+  "mesh_resolution": 4,
+  "default_opening_deg": 180,
+  "crease_rest_opening_deg": 180,
+  "material_defaults": {
+    "bending_stiffness_N_m": 0.0005
+  }
+}

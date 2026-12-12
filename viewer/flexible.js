@@ -1,6 +1,12 @@
 // SI units. Isometric quadratic bending + StVK membrane; docs/flexible-model.md.
 import { solve } from './model.js';
 import { butterflyTopology, butterflyOutline, butterflyLowerTip, butterflyUpperTip, locateMarker } from './butterfly.js';
+import { boxTopology } from './boxes.js';
+import { pyramidTopology } from './pyramid.js';
+import { eiffelTopology } from './eiffel.js';
+import { birdTopology } from './bird.js';
+import { houseTopology } from './house.js';
+import { finsTopology } from './fins.js';
 export const defaultMaterial = { mass_per_area_kg_m2: 0.08, bending_stiffness_N_m: 0.00002,
   stretching_modulus_N_m: 100, poisson_ratio: 0.3, illustrative_uncalibrated: true };
 export const defaultSolver = { max_iterations: 6000, residual_tolerance_N_m2: 0.005,
@@ -16,9 +22,21 @@ const cot = (a,b) => dot(a,b)/norm(cross(a,b));
 export function supportsButterflyCrease(resolution,mounting) {
   return resolution===2&&mounting==='spine_root_support';
 }
+// Crease springs: the O–C ridge of the triangle and the n=2 butterfly, the
+// three parallel folds of every box, and every pyramid tube fold and page hinge.
+const creaseApplies=mesh=>mesh.geometry_type==='triangle'||mesh.geometry_type==='boxes'||mesh.geometry_type==='pyramid'||mesh.geometry_type==='eiffel'||mesh.geometry_type==='fins'||mesh.geometry_type==='house'||
+  (mesh.geometry_type==='butterfly'&&supportsButterflyCrease(mesh.resolution,mesh.mounting));
 
 export function buildMesh(config, angle, resolution = 4, geometryType = 'triangle') {
   if (!Number.isInteger(resolution) || resolution < 2 || resolution > 24) throw Error('Resolution must be an integer from 2 to 24');
+  if(geometryType==='boxes')return buildBoxMesh(config,angle,resolution);
+  if(geometryType==='pyramid')return buildLatticeMesh(pyramidTopology,config,angle,resolution,'box_pyramid','pyramid');
+  if(geometryType==='eiffel')return buildLatticeMesh(eiffelTopology,config,angle,resolution,'eiffel_lattice','eiffel');
+  if(geometryType==='fins')return buildLatticeMesh(finsTopology,config,angle,resolution,'hollow_fins','fins');
+  if(geometryType==='bird')return buildLatticeMesh(birdTopology,config,angle,resolution,'waterbomb_strip_bird','bird');
+  // The house's paper (no smoke, strip or tab); the viewer draws the rigid
+  // house with houseMesh, which includes them.
+  if(geometryType==='house')return buildLatticeMesh(houseTopology,config,angle,resolution,'house_box','house');
   const p = solve(config, angle).landmarks_m;
   if(!['triangle','butterfly'].includes(geometryType))throw Error('Unknown geometry type');
   const mounting=geometryType==='butterfly'?(config.mounting??'spine'):'raised_vfold';
@@ -72,27 +90,7 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
   attachment_edges=maps.map(map=>Array.from({length:resolution+1},(_,i)=>map.get(`${i},0`)));
   free_boundaries=maps.map(map=>Array.from({length:resolution+1},(_,i)=>map.get(`${i},${resolution-i}`)));
   }
-  const reference=vertices.flat(), areas=Array(vertices.length).fill(0), edges=new Map();
-  const membranes=triangles.map(({ids,panel},ti)=>{
-    const [a,b,c]=ids.map(i=>vertices[i]), e1=sub(b,a),e2=sub(c,a);
-    const l=norm(e1),u=dot(e1,e2)/l,v=norm(cross(e1,e2))/l, area=l*v/2;
-    ids.forEach(id=>areas[id]+=area/3);
-    for(let k=0;k<3;k++) {
-      const i=ids[k],j=ids[(k+1)%3], opp=ids[(k+2)%3], key=[Math.min(i,j),Math.max(i,j)].join(',');
-      if(!edges.has(key)) edges.set(key,[]);
-      edges.get(key).push({i,j,opp,panel,ti,area});
-    }
-    return { ids, area, inv:[1/l,-u/(l*v),0,1/v] };
-  });
-  const bends=[];
-  for(const adjacent of edges.values()) {
-    if(adjacent.length!==2 || adjacent[0].panel!==adjacent[1].panel) continue;
-    const [t,s]=adjacent, i=t.i,j=t.j,k=t.opp,l=s.opp;
-    const [a,b,c,d]=[i,j,k,l].map(id=>vertices[id]);
-    const ci=cot(sub(b,a),sub(c,a)), cj=cot(sub(a,b),sub(c,b));
-    const di=cot(sub(b,a),sub(d,a)), dj=cot(sub(a,b),sub(d,b));
-    bends.push({ ids:[i,j,k,l], K:[cj+dj,ci+di,-ci-cj,-di-dj], factor:3/(t.area+s.area) });
-  }
+  const {reference,areas,edges,membranes,bends}=elasticTerms(vertices,triangles);
   // Fixed material coordinates; the free-boundary midpoint is sampled by rest arc length.
   let midpoint=[0.5,0.5];
   if(geometryType==='butterfly') {
@@ -156,6 +154,88 @@ export function registerCreases({reference,triangles}, declarations) {
   });
 }
 
+// Rest metrics come from the prescribed rigid configuration at this angle.
+function buildBoxMesh(config, angle, resolution) {
+  if(resolution%2!==0)throw Error('Box meshes need an even resolution');
+  const topology=boxTopology(config,angle,resolution);
+  const {reference,areas,edges,membranes,bends}=elasticTerms(topology.vertices,topology.triangles);
+  // One spring per fold segment, on the back fold (tab|top), corner fold
+  // (top|front) and floor fold (front|tab). Each rest angle is that segment's
+  // dihedral in the rigid 90° box, where the strip is creased as designed.
+  const rest=boxTopology(config,90,resolution).vertices;
+  const creases=topology.corner_edges.flatMap((corner,box)=>[
+    ['back',topology.attachment_edges[2*box],[2,0]],['corner',corner,[0,1]],['floor',topology.attachment_edges[2*box+1],[1,2]],
+  ].flatMap(([fold,line,[left,right]])=>line.slice(1).map((b,t)=>{
+    const a=line[t],adjacent=edges.get([Math.min(a,b),Math.max(a,b)].join(','));
+    const ids=[a,b,adjacent.find(f=>f.panel===left).opp,adjacent.find(f=>f.panel===right).opp];
+    const rest_rad=dihedral(...ids.map(id=>rest[id]))?.angle;
+    if(!Number.isFinite(rest_rad))throw Error('Invalid box crease reference');
+    return {ids,length_m:norm(sub(topology.vertices[b],topology.vertices[a])),rest_rad,box,fold};
+  })));
+  return {openingAngle:angle,resolution,mounting:'parallel_fold',geometry_type:'boxes',reference,triangles:topology.triangles,membranes,bends,areas,creases,corner_probes:topology.corner_probes,
+    pins:topology.pins,ridge:[],maps:[],markers:topology.markers,uv:[],attachment_edges:topology.attachment_edges,
+    free_boundaries:[],corner_edges:topology.corner_edges,tab_edges:topology.tab_edges,outline_uv:[]};
+}
+
+// Lattice pop-ups (box pyramid, Eiffel Tower) share the 45° hinge folding map;
+// the bird uses the same fold bookkeeping for its strip folds, X-square and tabs.
+// Creases: every segment of every fold the topology lists. Each rest angle is
+// that segment's dihedral in the rigid model at crease_rest_opening_deg (180°:
+// the shape as designed and creased).
+function buildLatticeMesh(topologyOf, config, angle, resolution, mounting, geometryType) {
+  const topology=topologyOf(config,angle,resolution);
+  const {reference,areas,edges,membranes,bends}=elasticTerms(topology.vertices,topology.triangles);
+  const rest=topologyOf(config,config.crease_rest_opening_deg,resolution).vertices;
+  // Glued edges carry three or four walls; each fold uses the two it joins.
+  const creases=topology.folds.flatMap(({line,box,fold,faces})=>line.slice(1).map((b,t)=>{
+    const a=line[t],adjacent=edges.get([Math.min(a,b),Math.max(a,b)].join(','))?.filter(f=>faces.includes(topology.triangles[f.ti].face));
+    if(adjacent?.length!==2||adjacent[0].panel===adjacent[1].panel)throw Error(`Invalid ${geometryType} fold`);
+    const [left,right]=[...adjacent].sort((u,v)=>u.panel-v.panel);
+    const ids=[a,b,left.opp,right.opp];
+    const rest_rad=dihedral(...ids.map(id=>rest[id]))?.angle;
+    if(!Number.isFinite(rest_rad))throw Error(`Invalid ${geometryType} crease reference`);
+    return {ids,length_m:norm(sub(topology.vertices[b],topology.vertices[a])),rest_rad,box,fold};
+  }));
+  return {openingAngle:angle,resolution,mounting,geometry_type:geometryType,reference,triangles:topology.triangles,membranes,bends,areas,creases,corner_probes:topology.corner_probes,
+    pins:topology.pins,ridge:[],maps:[],markers:topology.markers,uv:[],attachment_edges:topology.attachment_edges,
+    free_boundaries:[],corner_edges:topology.corner_edges,tab_edges:topology.tab_edges,outline_uv:[]};
+}
+
+function elasticTerms(vertices, triangles) {
+  const reference=vertices.flat(), areas=Array(vertices.length).fill(0), edges=new Map();
+  const membranes=triangles.map(({ids,panel},ti)=>{
+    const [a,b,c]=ids.map(i=>vertices[i]), e1=sub(b,a),e2=sub(c,a);
+    const l=norm(e1),u=dot(e1,e2)/l,v=norm(cross(e1,e2))/l, area=l*v/2;
+    ids.forEach(id=>areas[id]+=area/3);
+    for(let k=0;k<3;k++) {
+      const i=ids[k],j=ids[(k+1)%3], opp=ids[(k+2)%3], key=[Math.min(i,j),Math.max(i,j)].join(',');
+      if(!edges.has(key)) edges.set(key,[]);
+      edges.get(key).push({i,j,opp,panel,ti,area,sheet:triangles[ti].sheet});
+    }
+    return { ids, area, inv:[1/l,-u/(l*v),0,1/v] };
+  });
+  const bends=[];
+  // Where three or four faces meet (glued joints), triangles that carry a
+  // `sheet` tag bend with the other triangle of their own sheet, so a wall or
+  // fin stays one sheet across a joint. Untagged meshes are unaffected.
+  const pairs=[...edges.values()].flatMap(adjacent=>{
+    if(adjacent.length===2)return [adjacent];
+    if(adjacent.length<3||adjacent.some(f=>f.sheet===undefined))return [];
+    const sheets=new Map();
+    for(const f of adjacent){if(!sheets.has(f.sheet))sheets.set(f.sheet,[]);sheets.get(f.sheet).push(f);}
+    return [...sheets.values()].filter(group=>group.length===2);
+  });
+  for(const adjacent of pairs) {
+    if(adjacent[0].panel!==adjacent[1].panel) continue;
+    const [t,s]=adjacent, i=t.i,j=t.j,k=t.opp,l=s.opp;
+    const [a,b,c,d]=[i,j,k,l].map(id=>vertices[id]);
+    const ci=cot(sub(b,a),sub(c,a)), cj=cot(sub(a,b),sub(c,b));
+    const di=cot(sub(b,a),sub(d,a)), dj=cot(sub(a,b),sub(d,b));
+    bends.push({ ids:[i,j,k,l], K:[cj+dj,ci+di,-ci-cj,-di-dj], factor:3/(t.area+s.area) });
+  }
+  return {reference,areas,edges,membranes,bends};
+}
+
 // Left face traverses the ridge C to O, right face traverses it O to C.
 function dihedral(a,b,c,d) {
   const e=sub(b,a), u=sub(c,a), v=sub(d,a);
@@ -171,6 +251,24 @@ function dihedral(a,b,c,d) {
   const axis=cross(left,right), sin=dot(edge,axis), cos=dot(left,right);
   const angle=Math.atan2(sin,cos);
   return {angle,e,u,v,le,ll,lr,edge,left,right,axis,sin,cos};
+}
+
+// Box corner-fold openings in radians, one per box: the angle at the mid-span
+// corner vertex between its neighbours one row into the top and the front.
+// It equals the book angle in the rigid linkage (results/crease-resistance/boxes-cr1).
+// A four-vertex probe [a, b, c, d] is instead the unsigned dihedral along a→b
+// between the faces through c and d (the bird's folds).
+export function measureCornerOpenings(mesh, positions) {
+  return mesh.corner_probes?.map(probe=>{
+    if(probe.length===4) {
+      const [a,b,c,d]=probe.map(id=>point(positions,id)), e=sub(b,a), l=dot(e,e);
+      const u=sub(sub(c,a),e.map(v=>v*dot(sub(c,a),e)/l)), v=sub(sub(d,a),e.map(w=>w*dot(sub(d,a),e)/l));
+      return Math.atan2(norm(cross(u,v)),dot(u,v));
+    }
+    const [p,c,q]=probe;
+    const u=sub(point(positions,p),point(positions,c)),v=sub(point(positions,q),point(positions,c));
+    return Math.atan2(norm(cross(u,v)),dot(u,v));
+  }) ?? null;
 }
 
 // Measure the tip-adjacent O–C hinge with the same orientation as the spring.
@@ -283,6 +381,109 @@ export function evaluate(mesh,x,material,gravity=[0,0,-9.81]) {
   return {energy,gradient};
 }
 
+// Preconditioner: a positive-definite approximation of the elastic Hessian at
+// the pose x (the rigid pose to start with), as a sparse Cholesky factor.
+// Paper presets make the membrane up to ~1e5 times stiffer than bending,
+// which plain L-BFGS cannot resolve; with this matrix as its initial inverse
+// Hessian the solver sees a well-scaled problem. Membrane terms are the
+// Gauss-Newton part with the small-strain moduli of the chosen law, bending
+// is exact (quadratic), creases use their Gauss-Newton term, and a tiny
+// diagonal shift keeps zero-stiffness hinge motions invertible.
+// `contacts` lists vertices held against a page, each with the page's inward
+// normal; their normal motion is stiffened so steps slide them along it.
+export function restPreconditioner(mesh,material,x=mesh.reference,contacts=[]) {
+  const V=mesh.reference.length/3,pinned=new Set(mesh.pins);
+  const blocks=new Map(),add=(i,j,k,l,v)=>{
+    // Every caller visits both (i,j) and (j,i); keep the lower blocks.
+    if(i<j||pinned.has(i)||pinned.has(j)) return;
+    const key=i*V+j;let b=blocks.get(key);
+    if(!b) {b=new Float64Array(9);blocks.set(key,b);}
+    b[k*3+l]+=v;
+  };
+  const addOuter=(ids,g,scale)=>{
+    for(let a=0;a<ids.length;a++) for(let b=0;b<ids.length;b++)
+      for(let k=0;k<3;k++) for(let l=0;l<3;l++) add(ids[a],ids[b],k,l,scale*g[a*3+k]*g[b*3+l]);
+  };
+  const neoHookean=material.membrane_model==='neo_hookean',Y=material.stretching_modulus_N_m,nu=material.poisson_ratio;
+  const mu=neoHookean?Y/3:Y/(2*(1+nu)),lambda=neoHookean?2*mu:Y*nu/(1-nu*nu);
+  for(const {ids,area,inv:[a,b,c,d]} of mesh.membranes) {
+    const [p,q,r]=ids.map(i=>point(x,i)),e1=sub(q,p),e2=sub(r,p);
+    const f1=e1.map((v,k)=>v*a+e2[k]*c),f2=e1.map((v,k)=>v*b+e2[k]*d);
+    const g11=[...f1.map(v=>-(a+c)*v),...f1.map(v=>a*v),...f1.map(v=>c*v)];
+    const g22=[...f2.map(v=>-(b+d)*v),...f2.map(v=>b*v),...f2.map(v=>d*v)];
+    const g12=[0,1,2].flatMap(k=>[-(a+c)*f2[k]-(b+d)*f1[k]]).concat([0,1,2].map(k=>a*f2[k]+b*f1[k]),[0,1,2].map(k=>c*f2[k]+d*f1[k])).map(v=>v/2);
+    addOuter(ids,g11,2*mu*area);addOuter(ids,g22,2*mu*area);addOuter(ids,g12,4*mu*area);
+    addOuter(ids,g11.map((v,i)=>v+g22[i]),lambda*area);
+  }
+  for(const {ids,K,factor} of mesh.bends) {
+    const coefficient=material.bending_stiffness_N_m*factor;
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++) for(let k=0;k<3;k++) add(ids[i],ids[j],k,k,coefficient*K[i]*K[j]);
+  }
+  const kc=creaseApplies(mesh)?creaseStiffness(material):0;
+  if(kc>0) for(const {ids,length_m:length} of mesh.creases) {
+    const h=1e-6*length,g=[];
+    for(const id of ids) for(let k=0;k<3;k++) {
+      const plus=[...x],minus=[...x];plus[id*3+k]+=h;minus[id*3+k]-=h;
+      const ap=dihedral(...ids.map(i=>point(plus,i))),am=dihedral(...ids.map(i=>point(minus,i)));
+      g.push(ap&&am?Math.atan2(Math.sin(ap.angle-am.angle),Math.cos(ap.angle-am.angle))/(2*h):0);
+    }
+    addOuter(ids,g,kc*length);
+  }
+  // Reverse Cuthill-McKee order of the free vertices keeps the factor banded.
+  const neighbours=Array.from({length:V},()=>[]);
+  for(const key of blocks.keys()) {const i=Math.floor(key/V),j=key%V;if(i!==j){neighbours[i].push(j);neighbours[j].push(i);}}
+  const free=[...Array(V).keys()].filter(i=>!pinned.has(i)),seen=new Uint8Array(V),order=[];
+  for(const start of [...free].sort((u,v)=>neighbours[u].length-neighbours[v].length)) {
+    if(seen[start]) continue;
+    seen[start]=1;const queue=[start];
+    for(let head=0;head<queue.length;head++) {
+      const v=queue[head];order.push(v);
+      for(const u of neighbours[v].filter(u=>!seen[u]).sort((s,w)=>neighbours[s].length-neighbours[w].length)) {seen[u]=1;queue.push(u);}
+    }
+  }
+  order.reverse();
+  const position=new Int32Array(V).fill(-1);order.forEach((v,i)=>position[v]=i);
+  const n=3*order.length,first=new Int32Array(n),start=new Int32Array(n+1);
+  order.forEach((v,i)=>{const lowest=Math.min(i,...neighbours[v].map(u=>position[u]));for(let k=0;k<3;k++) first[3*i+k]=3*lowest;});
+  for(let r=0;r<n;r++) start[r+1]=start[r]+r-first[r]+1;
+  const L=new Float64Array(start[n]),at=(r,c)=>start[r]+c-first[r];
+  let largest=0;
+  for(const [key,b] of blocks) {
+    const i=Math.floor(key/V),j=key%V,pi=position[i],pj=position[j];
+    for(let k=0;k<3;k++) for(let l=0;l<3;l++) {
+      if(i===j&&l>k) continue;
+      let r=3*pi+k,c=3*pj+l;
+      if(c>r) [r,c]=[c,r];
+      L[at(r,c)]+=b[k*3+l];
+      if(r===c) largest=Math.max(largest,L[at(r,c)]);
+    }
+  }
+  for(const {id,normal} of contacts) {
+    const p=position[id];
+    if(p<0) continue;
+    for(let k=0;k<3;k++) for(let l=0;l<=k;l++) L[at(3*p+k,3*p+l)]+=largest*normal[k]*normal[l];
+  }
+  const shift=1e-10*largest;
+  for(let r=0;r<n;r++) {
+    for(let c=first[r];c<=r;c++) {
+      let s=L[at(r,c)];
+      const from=Math.max(first[r],first[c]);
+      for(let k=from;k<c;k++) s-=L[at(r,k)]*L[at(c,k)];
+      if(c<r) L[at(r,c)]=s/L[at(c,c)];
+      else L[at(r,r)]=Math.sqrt(Math.max(s+shift,shift));
+    }
+  }
+  return g=>{
+    const y=new Float64Array(n);
+    order.forEach((v,i)=>{for(let k=0;k<3;k++) y[3*i+k]=g[3*v+k];});
+    for(let r=0;r<n;r++) {let s=y[r];for(let c=first[r];c<r;c++) s-=L[at(r,c)]*y[c];y[r]=s/L[at(r,r)];}
+    for(let r=n-1;r>=0;r--) {y[r]/=L[at(r,r)];const value=y[r];for(let c=first[r];c<r;c++) y[c]-=L[at(r,c)]*value;}
+    const out=Array(g.length).fill(0);
+    order.forEach((v,i)=>{for(let k=0;k<3;k++) out[3*v+k]=y[3*i+k];});
+    return out;
+  };
+}
+
 function validateSettings(material,settings,gravity) {
   for(const key of ['mass_per_area_kg_m2','bending_stiffness_N_m','stretching_modulus_N_m'])
     if(!Number.isFinite(material[key]) || material[key]<0 || (key==='stretching_modulus_N_m' && material[key]===0)) throw Error(`Invalid ${key}`);
@@ -293,6 +494,7 @@ function validateSettings(material,settings,gravity) {
   } else if (!Number.isFinite(material.poisson_ratio) || material.poisson_ratio < 0 || material.poisson_ratio >= 0.5) {
     throw Error('Poisson ratio must be in [0,0.5)');
   }
+  if(!['none','rest_hessian',undefined].includes(settings.preconditioner)) throw Error('Unknown preconditioner');
   for(const key of ['max_iterations','lbfgs_history','max_line_search'])
     if(!Number.isInteger(settings[key])||settings[key]<1) throw Error(`Invalid ${key}`);
   if(!Number.isFinite(settings.residual_tolerance_N_m2)||settings.residual_tolerance_N_m2<=0||!Number.isFinite(settings.armijo)||settings.armijo<=0||settings.armijo>=1) throw Error('Invalid solver tolerance or Armijo setting');
@@ -315,6 +517,49 @@ export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, g
   const half=mesh.openingAngle*Math.PI/360;
   const sine=Math.sin(half),cosine=mesh.openingAngle===180?0:Math.cos(half);
   const gradientStep=1/material.stretching_modulus_N_m;
+  // Initial inverse Hessian: the factored rest-pose stiffness, or the legacy
+  // scaled identity when settings.preconditioner is 'none'.
+  // The factor is rebuilt at the current pose when the line search had to
+  // shorten the step, when the contact set changes, or once the iterate has
+  // moved a tenth of a mean edge from where it was built: rotated stiff panels
+  // must also slide in-plane, which only the current tangent knows.
+  const preconditioned=(settings.preconditioner??(['triangle','butterfly'].includes(mesh.geometry_type)?'none':'rest_hessian'))!=='none';
+  // Each page is tested on its own: a vertex on the spine touches both.
+  const pages=cosine===0?[1]:[1,-1];
+  const touching=(positions,g)=>{
+    const contacts=[];
+    for(let i=0;i<positions.length;i+=3) {
+      if(pinned.has(i/3)) continue;
+      for(const side of pages) {
+        const normal=[-side*cosine,0,sine];
+        const gap=sine*positions[i+2]-side*cosine*positions[i];
+        if(gap<=1e-12&&dot(normal,g.slice(i,i+3))>0) contacts.push({id:i/3,side,normal});
+      }
+    }
+    return contacts;
+  };
+  const contactKey=list=>list.map(c=>c.id*2+(c.side>0)).join();
+  let contacts=preconditioned?touching(x,current.gradient):[];
+  let precondition=preconditioned?restPreconditioner(mesh,material,x,contacts):null,linearization=x;
+  // Hinge motions have almost no elastic stiffness, so a preconditioned step
+  // along them can be far too long; cap each step's largest vertex move at a
+  // quarter of the mean edge length (a trust region in all but name).
+  const edgeLengths=mesh.membranes.flatMap(({ids})=>[0,1,2].map(k=>norm(sub(point(x,ids[k]),point(x,ids[(k+1)%3])))));
+  const maxMove=0.25*edgeLengths.reduce((s,v)=>s+v,0)/edgeLengths.length;
+  const capped=direction=>{
+    if(!precondition) return direction;
+    // Vertices held against a page move only along it; on the spine,
+    // held by both pages, they move only along the spine.
+    for(let c=0;c<contacts.length;c++) {
+      const {id,normal}=contacts[c];
+      if(contacts[c+1]?.id===id) {direction[3*id]=0;direction[3*id+2]=0;c++;continue;}
+      const along=direction[3*id]*normal[0]+direction[3*id+2]*normal[2];
+      direction[3*id]-=along*normal[0];direction[3*id+2]-=along*normal[2];
+    }
+    let largest=0;
+    for(let i=0;i<direction.length;i+=3) largest=Math.max(largest,Math.hypot(direction[i],direction[i+1],direction[i+2]));
+    return largest>maxMove?direction.map(v=>v*maxMove/largest):direction;
+  };
   const project=(g,positions)=>{
     const gradient=g.map((v,k)=>pinned.has(Math.floor(k/3))?0:v);
     for(let i=0;i<positions.length;i+=3) {
@@ -334,13 +579,17 @@ export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, g
     if(res<=settings.residual_tolerance_N_m2) {reason='force_residual';break;}
     let q=[...grad],alphas=[];
     for(let i=history.length-1;i>=0;i--) {const h=history[i],a=h.rho*dot(h.s,q);alphas[i]=a;q=q.map((v,k)=>v-a*h.y[k]);}
-    const last=history.at(-1), scale=last?dot(last.s,last.y)/dot(last.y,last.y):1/material.stretching_modulus_N_m;
-    let direction=q.map(v=>v*scale);
+    let direction;
+    if(precondition) direction=precondition(q);
+    else {const last=history.at(-1), scale=last?dot(last.s,last.y)/dot(last.y,last.y):1/material.stretching_modulus_N_m;direction=q.map(v=>v*scale);}
     for(let i=0;i<history.length;i++) {const h=history[i],b=h.rho*dot(h.y,direction);direction=direction.map((v,k)=>v+h.s[k]*(alphas[i]-b));}
-    direction=direction.map(v=>-v);
+    direction=capped(direction.map(v=>-v));
     let slope=dot(current.gradient,direction);
-    if(slope>=0) {history.length=0;direction=grad.map(v=>-v/material.stretching_modulus_N_m);slope=dot(current.gradient,direction);}
-    let next,trial,accepted=false;
+    const steepest=()=>precondition?capped(precondition(grad).map(v=>-v)):grad.map(v=>-v*gradientStep);
+    if(slope>=0) {history.length=0;direction=steepest();slope=dot(current.gradient,direction);}
+    // Last resort: the projected gradient itself, which always descends.
+    if(slope>=0&&precondition) {direction=capped(grad.map(v=>-v*gradientStep));slope=dot(current.gradient,direction);}
+    let next,trial,accepted=false,shortened=false;
     for(let attempt=0;attempt<2&&!accepted;attempt++) {
       let step=1;
       for(let ls=0;ls<settings.max_line_search;ls++) {
@@ -354,20 +603,41 @@ export function* relax(mesh, material=defaultMaterial, settings=defaultSolver, g
         const descent=clipped?dot(current.gradient,sub(trial,x)):step*slope;
         if(descent<0) {
           next=evaluate(mesh,trial,material,gravity);
-          if(Number.isFinite(next.energy)&&next.energy<=current.energy+settings.armijo*descent) {accepted=true;break;}
+          if(Number.isFinite(next.energy)&&next.energy<=current.energy+settings.armijo*descent) {accepted=true;shortened=step<0.5||attempt>0;break;}
+          // Stiff sheets reach the round-off floor of the energy long before
+          // the force tolerance, so Armijo can no longer rank steps. With the
+          // preconditioner, also accept Hager and Zhang's approximate Wolfe
+          // step: energy unchanged within round-off and the slope along the
+          // step reduced (from slope to between -0.9 and +0.8 of its size).
+          if(precondition&&!clipped&&Number.isFinite(next.energy)&&next.gradient&&
+              next.energy<=current.energy+1e-10*Math.abs(current.energy)) {
+            const after=dot(next.gradient,direction);
+            if(after>=0.9*slope&&after<=-0.8*slope) {accepted=true;shortened=step<0.5||attempt>0;break;}
+          }
         }
         step*=0.5;
       }
       if(!accepted) {
         history.length=0;
-        direction=grad.map(v=>-v*gradientStep);
+        direction=steepest();
         slope=dot(current.gradient,direction);
       }
     }
+    // If the preconditioned search stalls (usually at the round-off floor of
+    // the energy, near convergence), continue with the unpreconditioned method.
+    if(!accepted&&precondition) {precondition=null;history.length=0;contacts=[];continue;}
     if(!accepted) {reason='line_search_failed';break;}
     const nextGrad=project(next.gradient,trial),s=sub(trial,x),y=sub(nextGrad,grad),sy=dot(s,y);
     if(sy>1e-20) {history.push({s,y,rho:1/sy});if(history.length>settings.lbfgs_history) history.shift();}
     x=trial;grad=nextGrad;current=next;
+    if(precondition) {
+      let moved=0;
+      for(let i=0;i<x.length;i+=3) moved=Math.max(moved,Math.hypot(x[i]-linearization[i],x[i+1]-linearization[i+1],x[i+2]-linearization[i+2]));
+      const touched=touching(x,current.gradient);
+      if(shortened||moved>0.4*maxMove||contactKey(touched)!==contactKey(contacts)) {
+        contacts=touched;precondition=restPreconditioner(mesh,material,x,contacts);linearization=x;
+      }
+    }
     if(iteration%25===0) yield {iteration:iteration+1,residual_N_m2:residual(grad)};
   }
   const res=residual(grad);
@@ -395,13 +665,13 @@ export function diagnostics(mesh,x) {
 export function makeReport(config,angle,mesh,material,settings,result,computationMs,gravity=[0,0,-9.81]) {
   const reference=sampleMarkers(mesh,mesh.reference),deformed=sampleMarkers(mesh,result.positions);
   const stiffness=mesh.creases?.length?creaseStiffness(material):0;
-  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:angle,geometry_type:mesh.geometry_type,model:material.membrane_model==='neo_hookean'?'quadratic_bending_neo_hookean':'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
+  return {schema_version:1,mounting:mesh.mounting,wing_opening_angle_deg:mesh.mounting==='spine_root_support'?angle*config.support.wing_opening_ratio:['parallel_fold','box_pyramid','eiffel_lattice','hollow_fins','waterbomb_strip_bird','house_smoke_tab','house_box'].includes(mesh.mounting)?null:angle,geometry_type:mesh.geometry_type,model:material.membrane_model==='neo_hookean'?'quadratic_bending_neo_hookean':'quadratic_bending_stvk_ideal_hinges',units:'SI',configuration:config,book_angle_deg:angle,
     material:{...material,crease_stiffness_N_rad2:stiffness},gravity_m_s2:gravity,mesh_resolution:mesh.resolution,solver_settings:{...settings},
     convergence:{converged:result.converged,reason:result.reason,iterations:result.iterations,residual_N_m2:result.residual_N_m2},
     computation_time_ms:computationMs,diagnostics:diagnostics(mesh,result.positions),
     landmarks:Object.keys(reference).map(name=>({name,reference_m:reference[name],deformed_m:deformed[name],displacement_m:norm(sub(deformed[name],reference[name]))})),
-    mesh:{reference_positions_m:mesh.reference,deformed_positions_m:result.positions,triangles:mesh.triangles,pinned_vertex_ids:mesh.pins,support_vertex_ids:mesh.mounting==='spine_root_support'?mesh.pins:[],ridge_vertex_ids:mesh.ridge,attachment_edges:mesh.attachment_edges,free_boundaries:mesh.free_boundaries,material_coordinates_uv:mesh.uv,outline_uv:mesh.outline_uv,marker_definitions:mesh.markers},
-    limitations:['Illustrative uncalibrated parameters; numerical experiment only','Frictionless page-plane constraints. No self-collision or finite-thickness contact.',mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
+    mesh:{reference_positions_m:mesh.reference,deformed_positions_m:result.positions,triangles:mesh.triangles,pinned_vertex_ids:mesh.pins,support_vertex_ids:mesh.mounting==='spine_root_support'?mesh.pins:[],corner_fold_vertex_ids:mesh.corner_edges??[],glue_tab_vertex_ids:mesh.tab_edges??[],ridge_vertex_ids:mesh.ridge,attachment_edges:mesh.attachment_edges,free_boundaries:mesh.free_boundaries,material_coordinates_uv:mesh.uv,outline_uv:mesh.outline_uv,marker_definitions:mesh.markers},
+    limitations:['Illustrative uncalibrated parameters; numerical experiment only','Frictionless page-plane constraints. No self-collision or finite-thickness contact.',mesh.mounting==='house_box'?'Local equilibrium from the rigid house initialization; no global minimum guarantee. The smoke, its strip and the tab are not modelled; the roof halves are separate along the side hips':mesh.mounting==='house_smoke_tab'?'Rigid house, roof, chimney and backdrop; the smoke height is set by the tab push (configuration.tab_push_m). The smoke, strip and tab are omitted from the separate flexible house model':mesh.mounting==='waterbomb_strip_bird'?'Rigid fold schedule fitted to the reference photos (see docs/bird.md); flexible solving is not offered for the bird. Frame: bottom page fixed flat, top page at the book angle':mesh.mounting==='eiffel_lattice'?'Local equilibrium from the rigid Eiffel Tower initialization; no global minimum guarantee':mesh.mounting==='hollow_fins'?'Local equilibrium from the rigid hollow-fin V-fold initialization; no global minimum guarantee':mesh.mounting==='box_pyramid'?'Local equilibrium from the rigid box-pyramid initialization; no global minimum guarantee':mesh.mounting==='parallel_fold'?'Local equilibrium from the rigid parallel-fold initialization; no global minimum guarantee':mesh.mounting!=='raised_vfold'?'Local equilibrium from body-mounted initialization; no global minimum guarantee':'Local equilibrium from rigid raised-branch initialization; no global minimum guarantee']};
 }
 export function reportCSV(reports) {
   const columns=['book_angle_deg','landmark','reference_x_m','reference_y_m','reference_z_m','deformed_x_m','deformed_y_m','deformed_z_m','displacement_m',

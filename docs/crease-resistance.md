@@ -56,3 +56,56 @@ independently of membrane law. Pins and page constraints still govern
 which forces can move vertices. The hinges are elastic and illustrative.
 The model does not represent permanent creasing or calibrated paper
 response.
+
+## Parallel-fold boxes
+
+Box meshes apply the same spring to every segment of each box's back,
+corner and floor folds. Each segment carries its own rest angle (`rest_rad`)
+from the rigid 90° box, instead of the shared `restDihedral`. In Boxes
+Flexible, the same `[`/`]`/`0` keys work at every resolution. The comparison
+panel then shows corner-fold openings: box 3 in the arcs, and every box in the
+rows below. See the
+[box crease results](../results/crease-resistance/boxes-cr1/README.md) for the
+gravity-on OFF/ON matrix at n = 2, 4 and 8.
+
+## Box pyramid
+
+Pyramid meshes apply the spring to every segment of the 16 tube folds and the
+two page hinges, with per-segment `rest_rad` from the square 180° pose. Every
+spring is loaded at 60°, 90° and 120°. The comparison panel shows each cube's
+front-corner opening: the top cube in the arcs, all four in the rows. See the
+[pyramid crease results](../results/crease-resistance/pyramid-cr1/README.md).
+
+## Eiffel Tower
+
+Tower meshes apply the spring to every segment of the base and platform box
+corners, the fin glue joints and the four glued feet, with per-segment
+`rest_rad` from the 180° pose. The slot where the fins cross has no spring.
+The comparison panel shows the base corner, the second-platform corner and the
+fin crossing (in the arcs). See the
+[tower crease results](../results/crease-resistance/eiffel-cr1/README.md).
+
+## Hollow fins
+
+Fin meshes apply the spring to every segment of each fin's ridge and both glue
+hinges, with per-segment `rest_rad` from the 180° pose. Every spring is loaded
+at 60°, 90° and 120°. The comparison panel shows each fin's ridge opening at
+mid-height: fin 5 (the tallest) in the arcs, all nine in the rows. The springs
+close the ridges slightly, because the glue hinges carry most of the spring
+energy. Only n = 2 meets the standard force tolerance; n = 4 is reported at a
+relaxed 0.01 N/m² and flagged. See the
+[fin crease results](../results/crease-resistance/fins-cr1/README.md).
+
+## House
+
+The house mesh is the paper of the house, roof, chimney and backdrop; the
+smoke, its strip and the tab are not modelled, and the two roof halves are
+separate along the side hips. Springs act on every segment of the wall and
+chimney corners, eaves, front and back hips, the front walls' glue hinges, and
+the backdrop's ridge and glue hinges, with per-segment `rest_rad` from the 180°
+pose. The comparison panel shows the house's front-corner opening in the arcs
+and five folds in the rows (both house corners, both roof hips, the backdrop
+ridge). The springs open the house corners and the hips toward their 180°
+rest and close the backdrop ridge slightly, as for the fins. All runs at
+n = 2, 4 and 8 meet the standard force tolerance. See the
+[house crease results](../results/crease-resistance/house-cr1/README.md).

@@ -1,0 +1,3000 @@
+{
+  "experiment": "house-CR1",
+  "schema_version": 1,
+  "provenance": {
+    "source_files": {
+      "viewer/bird.js": "30c34a05ec98794894cf5d6c11750fcdaec09c4c",
+      "viewer/boxes.js": "2c2e1688217c686f119e81e8758e60c163c182c3",
+      "viewer/butterfly.js": "e14f9d5da7eaee6b61f7125669fcf1d8fb8309a3",
+      "viewer/eiffel.js": "6d18094e31573c608c1186d06f5db9c76f0b4bf1",
+      "viewer/fins.js": "e1fb5fad7e920688cc4272917aaa4f2416567b70",
+      "viewer/flexible.js": "f7638e24a977914424f6f827e64eacad57032d5b",
+      "viewer/fold-controls.js": "2ff5dad70a1e7598b710e6c885d5beb87cf5cea3",
+      "viewer/house.js": "72a2b8c197ed251e4ce3929495cddb7367a2b423",
+      "viewer/main.js": "9c6409976c79fbbedcc9f0fc06572b9454fc4ac1",
+      "viewer/model.js": "4a1f07b5a7c00c4a2215a325b973cdc4ee6712e6",
+      "viewer/pyramid.js": "f779f7e71dbfc7da3d078700e3303103e93e4197",
+      "configs/house.json": "fd6157ff4ed502f52271b39e77b949e044cfbb63"
+    },
+    "source_uncommitted": true,
+    "node": "v22.20.0",
+    "runtime_note": "Runs were sequential. Wall times are observations, not benchmark comparisons."
+  },
+  "configuration": {
+    "resolutions": [
+      2,
+      4,
+      8
+    ],
+    "book_openings_deg": [
+      60,
+      90,
+      120
+    ],
+    "crease_stiffnesses_N_rad2": [
+      0,
+      0.0003
+    ],
+    "material": {
+      "mass_per_area_kg_m2": 0.08,
+      "bending_stiffness_N_m": 0.0005,
+      "stretching_modulus_N_m": 100,
+      "poisson_ratio": 0.3,
+      "illustrative_uncalibrated": true
+    },
+    "gravity_m_s2": [
+      0,
+      0,
+      -9.81
+    ],
+    "settings": {
+      "max_iterations": 16000,
+      "residual_tolerance_N_m2": 0.005,
+      "lbfgs_history": 12,
+      "max_line_search": 40,
+      "armijo": 0.0001
+    },
+    "geometry": {
+      "description": "After the house pop-up in docs/house.md (reference photo linked there), with a chimney and a smoke tab added. A closed box house stands with its front corner on the spine; its front walls are glued along the 45° lines of the pages and a four-face pyramid roof sits on it, notched around a chimney on the right corner. A strip runs under the right page from a tab at the front edge, turns once, and runs up inside the front-right wall into the chimney carrying the smoke. Trees, bushes and a fence are printed on a V-fold on the spine behind the house. Wall coordinates: u along the wall from its first corner (the front corner for the front walls), v up. Page coordinates: a out from the spine, y along it. Backdrop coordinates: u along the glue line from the spine, v up. backdrop.paper is the paper of the backdrop for the flexible model: per half, the heights (in cells) of columns of cell_u_m x cell_v_m cells from the spine, covering the printed silhouette and clear of the band the back walls sweep. The flexible model needs chimney.width_m = side_m / 4. Metres.",
+      "house": {
+        "y_m": 0.004,
+        "side_m": 0.06,
+        "wall_height_m": 0.04,
+        "roof_height_m": 0.03
+      },
+      "chimney": {
+        "width_m": 0.015,
+        "height_above_eave_m": 0.036
+      },
+      "smoke": {
+        "outline": [
+          [
+            0.00514,
+            0
+          ],
+          [
+            0.00613,
+            0.00143
+          ],
+          [
+            0.00649,
+            0.00286
+          ],
+          [
+            0.00613,
+            0.00429
+          ],
+          [
+            0.00538,
+            0.00571
+          ],
+          [
+            0.00471,
+            0.00714
+          ],
+          [
+            0.00429,
+            0.00857
+          ],
+          [
+            0.00474,
+            0.01
+          ],
+          [
+            0.00571,
+            0.01143
+          ],
+          [
+            0.00606,
+            0.01286
+          ],
+          [
+            0.00594,
+            0.01429
+          ],
+          [
+            0.00575,
+            0.01571
+          ],
+          [
+            0.00568,
+            0.01714
+          ],
+          [
+            0.00555,
+            0.01857
+          ],
+          [
+            0.00501,
+            0.02
+          ],
+          [
+            0.00473,
+            0.02143
+          ],
+          [
+            0.00514,
+            0.02286
+          ],
+          [
+            0.0055,
+            0.02429
+          ],
+          [
+            0.00602,
+            0.02571
+          ],
+          [
+            0.00653,
+            0.02714
+          ],
+          [
+            0.00659,
+            0.02857
+          ],
+          [
+            0.00591,
+            0.03
+          ],
+          [
+            0.0046,
+            0.03143
+          ],
+          [
+            0.00397,
+            0.03286
+          ],
+          [
+            0.00489,
+            0.03429
+          ],
+          [
+            0.00604,
+            0.03571
+          ],
+          [
+            0.00695,
+            0.03714
+          ],
+          [
+            0.00713,
+            0.03857
+          ],
+          [
+            0.00646,
+            0.04
+          ],
+          [
+            -0.00415,
+            0.04
+          ],
+          [
+            -0.00491,
+            0.03857
+          ],
+          [
+            -0.00581,
+            0.03714
+          ],
+          [
+            -0.00642,
+            0.03571
+          ],
+          [
+            -0.00667,
+            0.03429
+          ],
+          [
+            -0.00651,
+            0.03286
+          ],
+          [
+            -0.00598,
+            0.03143
+          ],
+          [
+            -0.00516,
+            0.03
+          ],
+          [
+            -0.00419,
+            0.02857
+          ],
+          [
+            -0.0048,
+            0.02714
+          ],
+          [
+            -0.00564,
+            0.02571
+          ],
+          [
+            -0.00623,
+            0.02429
+          ],
+          [
+            -0.00647,
+            0.02286
+          ],
+          [
+            -0.00634,
+            0.02143
+          ],
+          [
+            -0.00586,
+            0.02
+          ],
+          [
+            -0.00512,
+            0.01857
+          ],
+          [
+            -0.00422,
+            0.01714
+          ],
+          [
+            -0.00469,
+            0.01571
+          ],
+          [
+            -0.00548,
+            0.01429
+          ],
+          [
+            -0.00603,
+            0.01286
+          ],
+          [
+            -0.00627,
+            0.01143
+          ],
+          [
+            -0.00617,
+            0.01
+          ],
+          [
+            -0.00574,
+            0.00857
+          ],
+          [
+            -0.00507,
+            0.00714
+          ],
+          [
+            -0.00425,
+            0.00571
+          ],
+          [
+            -0.00459,
+            0.00429
+          ],
+          [
+            -0.00533,
+            0.00286
+          ],
+          [
+            -0.00584,
+            0.00143
+          ],
+          [
+            -0.00608,
+            0
+          ]
+        ]
+      },
+      "strip": {
+        "turn_a_m": 0.08,
+        "tab_width_m": 0.012,
+        "grip_m": 0.012
+      },
+      "colors": {
+        "wall": "#c8956b",
+        "wall_shade": "#a97b55",
+        "roof": "#5d9e4b",
+        "roof_shade": "#4a873b",
+        "chimney": "#a0533c",
+        "chimney_shade": "#80402f",
+        "smoke": "#b9c4cc",
+        "tab": "#e0b24a",
+        "backdrop": "#7db35d",
+        "paper": "#d9d2c3"
+      },
+      "glue_tab_m": 0.006,
+      "backdrop": {
+        "y_m": 0.095,
+        "paper": {
+          "cell_u_m": 0.017,
+          "cell_v_m": 0.012,
+          "left_columns": [
+            2,
+            2,
+            9,
+            8
+          ],
+          "right_columns": [
+            2,
+            2,
+            8,
+            8
+          ]
+        },
+        "left": [
+          {
+            "color": "#6b4a2b",
+            "poly": [
+              [
+                0.046,
+                0
+              ],
+              [
+                0.052,
+                0
+              ],
+              [
+                0.052,
+                0.03
+              ],
+              [
+                0.046,
+                0.03
+              ]
+            ]
+          },
+          {
+            "color": "#2f6b3a",
+            "poly": [
+              [
+                0.067,
+                0.018
+              ],
+              [
+                0.05692,
+                0.03398
+              ],
+              [
+                0.06412,
+                0.0368
+              ],
+              [
+                0.05565,
+                0.05278
+              ],
+              [
+                0.06124,
+                0.0556
+              ],
+              [
+                0.05439,
+                0.07158
+              ],
+              [
+                0.05836,
+                0.0744
+              ],
+              [
+                0.05312,
+                0.09038
+              ],
+              [
+                0.05548,
+                0.0932
+              ],
+              [
+                0.05185,
+                0.10918
+              ],
+              [
+                0.049,
+                0.112
+              ],
+              [
+                0.04615,
+                0.10918
+              ],
+              [
+                0.04252,
+                0.0932
+              ],
+              [
+                0.04488,
+                0.09038
+              ],
+              [
+                0.03964,
+                0.0744
+              ],
+              [
+                0.04361,
+                0.07158
+              ],
+              [
+                0.03676,
+                0.0556
+              ],
+              [
+                0.04235,
+                0.05278
+              ],
+              [
+                0.03388,
+                0.0368
+              ],
+              [
+                0.04108,
+                0.03398
+              ],
+              [
+                0.031,
+                0.018
+              ]
+            ]
+          },
+          {
+            "color": "#8cc46a",
+            "poly": [
+              [
+                0,
+                0
+              ],
+              [
+                0.068,
+                0
+              ],
+              [
+                0.068,
+                0.01854
+              ],
+              [
+                0.0663,
+                0.02259
+              ],
+              [
+                0.0646,
+                0.02598
+              ],
+              [
+                0.0629,
+                0.02823
+              ],
+              [
+                0.0612,
+                0.029
+              ],
+              [
+                0.0595,
+                0.02819
+              ],
+              [
+                0.0578,
+                0.02592
+              ],
+              [
+                0.0561,
+                0.02251
+              ],
+              [
+                0.0544,
+                0.01845
+              ],
+              [
+                0.0527,
+                0.02167
+              ],
+              [
+                0.051,
+                0.02527
+              ],
+              [
+                0.0493,
+                0.02782
+              ],
+              [
+                0.0476,
+                0.02896
+              ],
+              [
+                0.0459,
+                0.02852
+              ],
+              [
+                0.0442,
+                0.02657
+              ],
+              [
+                0.0425,
+                0.02339
+              ],
+              [
+                0.0408,
+                0.01943
+              ],
+              [
+                0.0391,
+                0.02073
+              ],
+              [
+                0.0374,
+                0.0245
+              ],
+              [
+                0.0357,
+                0.02734
+              ],
+              [
+                0.034,
+                0.02883
+              ],
+              [
+                0.0323,
+                0.02877
+              ],
+              [
+                0.0306,
+                0.02716
+              ],
+              [
+                0.0289,
+                0.02423
+              ],
+              [
+                0.0272,
+                0.02041
+              ],
+              [
+                0.0255,
+                0.01976
+              ],
+              [
+                0.0238,
+                0.02368
+              ],
+              [
+                0.0221,
+                0.02678
+              ],
+              [
+                0.0204,
+                0.02861
+              ],
+              [
+                0.0187,
+                0.02893
+              ],
+              [
+                0.017,
+                0.02767
+              ],
+              [
+                0.0153,
+                0.02502
+              ],
+              [
+                0.0136,
+                0.02136
+              ],
+              [
+                0.0119,
+                0.01878
+              ],
+              [
+                0.0102,
+                0.02281
+              ],
+              [
+                0.0085,
+                0.02615
+              ],
+              [
+                0.0068,
+                0.02831
+              ],
+              [
+                0.0051,
+                0.029
+              ],
+              [
+                0.0034,
+                0.0281
+              ],
+              [
+                0.0017,
+                0.02575
+              ],
+              [
+                0,
+                0.02228
+              ]
+            ]
+          },
+          {
+            "color": "#6aa955",
+            "circle": [
+              0.026,
+              0.021,
+              0.008
+            ]
+          }
+        ],
+        "right": [
+          {
+            "color": "#7a5230",
+            "poly": [
+              [
+                0.043,
+                0
+              ],
+              [
+                0.051,
+                0
+              ],
+              [
+                0.051,
+                0.06
+              ],
+              [
+                0.043,
+                0.06
+              ]
+            ]
+          },
+          {
+            "color": "#4f9a3c",
+            "circle": [
+              0.046,
+              0.063,
+              0.012
+            ]
+          },
+          {
+            "color": "#5aa845",
+            "circle": [
+              0.058,
+              0.067,
+              0.009
+            ]
+          },
+          {
+            "color": "#62b04c",
+            "circle": [
+              0.051,
+              0.08,
+              0.0145
+            ]
+          },
+          {
+            "color": "#8cc46a",
+            "poly": [
+              [
+                0,
+                0
+              ],
+              [
+                0.068,
+                0
+              ],
+              [
+                0.068,
+                0.02546
+              ],
+              [
+                0.0663,
+                0.026
+              ],
+              [
+                0.0646,
+                0.02532
+              ],
+              [
+                0.0629,
+                0.02351
+              ],
+              [
+                0.0612,
+                0.02075
+              ],
+              [
+                0.0595,
+                0.01736
+              ],
+              [
+                0.0578,
+                0.01629
+              ],
+              [
+                0.0561,
+                0.0198
+              ],
+              [
+                0.0544,
+                0.02277
+              ],
+              [
+                0.0527,
+                0.0249
+              ],
+              [
+                0.051,
+                0.02592
+              ],
+              [
+                0.0493,
+                0.02575
+              ],
+              [
+                0.0476,
+                0.02438
+              ],
+              [
+                0.0459,
+                0.02198
+              ],
+              [
+                0.0442,
+                0.01881
+              ],
+              [
+                0.0425,
+                0.01522
+              ],
+              [
+                0.0408,
+                0.01839
+              ],
+              [
+                0.0391,
+                0.02164
+              ],
+              [
+                0.0374,
+                0.02414
+              ],
+              [
+                0.0357,
+                0.02564
+              ],
+              [
+                0.034,
+                0.02597
+              ],
+              [
+                0.0323,
+                0.02508
+              ],
+              [
+                0.0306,
+                0.02308
+              ],
+              [
+                0.0289,
+                0.02019
+              ],
+              [
+                0.0272,
+                0.01673
+              ],
+              [
+                0.0255,
+                0.01693
+              ],
+              [
+                0.0238,
+                0.02037
+              ],
+              [
+                0.0221,
+                0.02322
+              ],
+              [
+                0.0204,
+                0.02516
+              ],
+              [
+                0.0187,
+                0.02598
+              ],
+              [
+                0.017,
+                0.02559
+              ],
+              [
+                0.0153,
+                0.02403
+              ],
+              [
+                0.0136,
+                0.02147
+              ],
+              [
+                0.0119,
+                0.0182
+              ],
+              [
+                0.0102,
+                0.01543
+              ],
+              [
+                0.0085,
+                0.019
+              ],
+              [
+                0.0068,
+                0.02214
+              ],
+              [
+                0.0051,
+                0.02449
+              ],
+              [
+                0.0034,
+                0.02579
+              ],
+              [
+                0.0017,
+                0.0259
+              ],
+              [
+                0,
+                0.0248
+              ]
+            ]
+          },
+          {
+            "color": "#8a5a35",
+            "poly": [
+              [
+                0.003,
+                0.008
+              ],
+              [
+                0.036,
+                0.008
+              ],
+              [
+                0.036,
+                0.011
+              ],
+              [
+                0.003,
+                0.011
+              ]
+            ]
+          },
+          {
+            "color": "#8a5a35",
+            "poly": [
+              [
+                0.003,
+                0.016
+              ],
+              [
+                0.036,
+                0.016
+              ],
+              [
+                0.036,
+                0.019
+              ],
+              [
+                0.003,
+                0.019
+              ]
+            ]
+          },
+          {
+            "color": "#8a5a35",
+            "poly": [
+              [
+                0.005,
+                0
+              ],
+              [
+                0.008,
+                0
+              ],
+              [
+                0.008,
+                0.022
+              ],
+              [
+                0.0065,
+                0.025
+              ],
+              [
+                0.005,
+                0.022
+              ]
+            ]
+          },
+          {
+            "color": "#8a5a35",
+            "poly": [
+              [
+                0.012,
+                0
+              ],
+              [
+                0.015,
+                0
+              ],
+              [
+                0.015,
+                0.022
+              ],
+              [
+                0.0135,
+                0.025
+              ],
+              [
+                0.012,
+                0.022
+              ]
+            ]
+          },
+          {
+            "color": "#8a5a35",
+            "poly": [
+              [
+                0.019,
+                0
+              ],
+              [
+                0.022,
+                0
+              ],
+              [
+                0.022,
+                0.022
+              ],
+              [
+                0.0205,
+                0.025
+              ],
+              [
+                0.019,
+                0.022
+              ]
+            ]
+          },
+          {
+            "color": "#8a5a35",
+            "poly": [
+              [
+                0.026,
+                0
+              ],
+              [
+                0.029,
+                0
+              ],
+              [
+                0.029,
+                0.022
+              ],
+              [
+                0.0275,
+                0.025
+              ],
+              [
+                0.026,
+                0.022
+              ]
+            ]
+          },
+          {
+            "color": "#8a5a35",
+            "poly": [
+              [
+                0.033,
+                0
+              ],
+              [
+                0.036,
+                0
+              ],
+              [
+                0.036,
+                0.022
+              ],
+              [
+                0.0345,
+                0.025
+              ],
+              [
+                0.033,
+                0.022
+              ]
+            ]
+          }
+        ]
+      },
+      "wall_decals": [
+        {
+          "wall": "front_left",
+          "color": "#5a3a22",
+          "poly": [
+            [
+              0.024,
+              0
+            ],
+            [
+              0.038,
+              0
+            ],
+            [
+              0.038,
+              0.025
+            ],
+            [
+              0.024,
+              0.025
+            ]
+          ]
+        },
+        {
+          "wall": "front_left",
+          "color": "#e2c46a",
+          "circle": [
+            0.0355,
+            0.012,
+            0.0011
+          ],
+          "layer": 1
+        },
+        {
+          "wall": "front_left",
+          "color": "#d8ecf5",
+          "poly": [
+            [
+              0.043,
+              0.016
+            ],
+            [
+              0.055,
+              0.016
+            ],
+            [
+              0.055,
+              0.029
+            ],
+            [
+              0.043,
+              0.029
+            ]
+          ]
+        },
+        {
+          "wall": "front_left",
+          "color": "#8a5a35",
+          "poly": [
+            [
+              0.0485,
+              0.016
+            ],
+            [
+              0.0495,
+              0.016
+            ],
+            [
+              0.0495,
+              0.029
+            ],
+            [
+              0.0485,
+              0.029
+            ]
+          ],
+          "layer": 1
+        },
+        {
+          "wall": "front_right",
+          "color": "#d8ecf5",
+          "poly": [
+            [
+              0.02,
+              0.015
+            ],
+            [
+              0.036,
+              0.015
+            ],
+            [
+              0.036,
+              0.029
+            ],
+            [
+              0.02,
+              0.029
+            ]
+          ]
+        },
+        {
+          "wall": "front_right",
+          "color": "#8a5a35",
+          "poly": [
+            [
+              0.0275,
+              0.015
+            ],
+            [
+              0.0285,
+              0.015
+            ],
+            [
+              0.0285,
+              0.029
+            ],
+            [
+              0.0275,
+              0.029
+            ]
+          ],
+          "layer": 1
+        },
+        {
+          "wall": "front_right",
+          "color": "#8a5a35",
+          "poly": [
+            [
+              0.02,
+              0.0215
+            ],
+            [
+              0.036,
+              0.0215
+            ],
+            [
+              0.036,
+              0.0225
+            ],
+            [
+              0.02,
+              0.0225
+            ]
+          ],
+          "layer": 1
+        },
+        {
+          "wall": "back_left",
+          "color": "#d8ecf5",
+          "poly": [
+            [
+              0.025,
+              0.016
+            ],
+            [
+              0.04,
+              0.016
+            ],
+            [
+              0.04,
+              0.031
+            ],
+            [
+              0.025,
+              0.031
+            ]
+          ]
+        },
+        {
+          "wall": "back_right",
+          "color": "#d8ecf5",
+          "poly": [
+            [
+              0.025,
+              0.016
+            ],
+            [
+              0.04,
+              0.016
+            ],
+            [
+              0.04,
+              0.031
+            ],
+            [
+              0.025,
+              0.031
+            ]
+          ]
+        },
+        {
+          "wall": "front_left",
+          "color": "#d9822b",
+          "poly": [
+            [
+              0.006,
+              0
+            ],
+            [
+              0.016,
+              0
+            ],
+            [
+              0.0175,
+              0.008
+            ],
+            [
+              0.0045,
+              0.008
+            ]
+          ]
+        },
+        {
+          "wall": "front_left",
+          "color": "#3f8f3f",
+          "poly": [
+            [
+              0.0175,
+              0.008
+            ],
+            [
+              0.0175,
+              0.02344
+            ],
+            [
+              0.01588,
+              0.0152
+            ],
+            [
+              0.01425,
+              0.0172
+            ],
+            [
+              0.01263,
+              0.0152
+            ],
+            [
+              0.011,
+              0.02198
+            ],
+            [
+              0.00938,
+              0.0152
+            ],
+            [
+              0.00775,
+              0.01898
+            ],
+            [
+              0.00612,
+              0.0152
+            ],
+            [
+              0.0045,
+              0.02
+            ],
+            [
+              0.0045,
+              0.008
+            ]
+          ],
+          "layer": 1
+        },
+        {
+          "wall": "front_right",
+          "color": "#d9822b",
+          "poly": [
+            [
+              0.006,
+              0
+            ],
+            [
+              0.016,
+              0
+            ],
+            [
+              0.0175,
+              0.008
+            ],
+            [
+              0.0045,
+              0.008
+            ]
+          ]
+        },
+        {
+          "wall": "front_right",
+          "color": "#3f8f3f",
+          "poly": [
+            [
+              0.0175,
+              0.008
+            ],
+            [
+              0.0175,
+              0.02344
+            ],
+            [
+              0.01588,
+              0.0152
+            ],
+            [
+              0.01425,
+              0.0172
+            ],
+            [
+              0.01263,
+              0.0152
+            ],
+            [
+              0.011,
+              0.02198
+            ],
+            [
+              0.00938,
+              0.0152
+            ],
+            [
+              0.00775,
+              0.01898
+            ],
+            [
+              0.00612,
+              0.0152
+            ],
+            [
+              0.0045,
+              0.02
+            ],
+            [
+              0.0045,
+              0.008
+            ]
+          ],
+          "layer": 1
+        }
+      ],
+      "page_decals": [
+        {
+          "page": "left",
+          "color": "#b5d99a",
+          "poly": [
+            [
+              0,
+              -0.034
+            ],
+            [
+              0.128,
+              -0.034
+            ],
+            [
+              0.128,
+              0.144
+            ],
+            [
+              0,
+              0.144
+            ]
+          ]
+        },
+        {
+          "page": "right",
+          "color": "#b5d99a",
+          "poly": [
+            [
+              0,
+              -0.034
+            ],
+            [
+              0.128,
+              -0.034
+            ],
+            [
+              0.128,
+              0.144
+            ],
+            [
+              0,
+              0.144
+            ]
+          ]
+        },
+        {
+          "page": "left",
+          "color": "#dcc79f",
+          "poly": [
+            [
+              0,
+              -0.035
+            ],
+            [
+              0.01,
+              -0.035
+            ],
+            [
+              0.01,
+              0.004
+            ],
+            [
+              0,
+              0.004
+            ]
+          ],
+          "layer": 1
+        },
+        {
+          "page": "right",
+          "color": "#dcc79f",
+          "poly": [
+            [
+              0,
+              -0.035
+            ],
+            [
+              0.01,
+              -0.035
+            ],
+            [
+              0.01,
+              0.004
+            ],
+            [
+              0,
+              0.004
+            ]
+          ],
+          "layer": 1
+        },
+        {
+          "page": "left",
+          "color": "#5e9a48",
+          "circle": [
+            0.088,
+            0.02,
+            0.009
+          ],
+          "layer": 1
+        },
+        {
+          "page": "left",
+          "color": "#6eaa55",
+          "circle": [
+            0.104,
+            0.036,
+            0.011
+          ],
+          "layer": 1
+        },
+        {
+          "page": "left",
+          "color": "#5e9a48",
+          "circle": [
+            0.07,
+            0.11,
+            0.01
+          ],
+          "layer": 1
+        },
+        {
+          "page": "right",
+          "color": "#5e9a48",
+          "circle": [
+            0.1,
+            0.1,
+            0.01
+          ],
+          "layer": 1
+        },
+        {
+          "page": "right",
+          "color": "#6eaa55",
+          "circle": [
+            0.06,
+            0.125,
+            0.009
+          ],
+          "layer": 1
+        },
+        {
+          "page": "right",
+          "color": "#d97aa6",
+          "poly": [
+            [
+              0.105,
+              0.067
+            ],
+            [
+              0.10363,
+              0.05876
+            ],
+            [
+              0.09729,
+              0.06419
+            ],
+            [
+              0.10154,
+              0.057
+            ],
+            [
+              0.09318,
+              0.05708
+            ],
+            [
+              0.10106,
+              0.05431
+            ],
+            [
+              0.09461,
+              0.049
+            ],
+            [
+              0.10243,
+              0.05194
+            ],
+            [
+              0.1009,
+              0.04372
+            ],
+            [
+              0.105,
+              0.051
+            ],
+            [
+              0.1091,
+              0.04372
+            ],
+            [
+              0.10757,
+              0.05194
+            ],
+            [
+              0.11539,
+              0.049
+            ],
+            [
+              0.10894,
+              0.05431
+            ],
+            [
+              0.11682,
+              0.05708
+            ],
+            [
+              0.10846,
+              0.057
+            ],
+            [
+              0.11271,
+              0.06419
+            ],
+            [
+              0.10637,
+              0.05876
+            ]
+          ],
+          "layer": 1
+        },
+        {
+          "page": "left",
+          "color": "#e86b6b",
+          "circle": [
+            0.03,
+            -0.022,
+            0.0025
+          ],
+          "layer": 2
+        },
+        {
+          "page": "left",
+          "color": "#f2d05a",
+          "circle": [
+            0.042,
+            -0.026,
+            0.0022
+          ],
+          "layer": 2
+        },
+        {
+          "page": "left",
+          "color": "#e86b6b",
+          "circle": [
+            0.054,
+            -0.02,
+            0.0025
+          ],
+          "layer": 2
+        },
+        {
+          "page": "right",
+          "color": "#f2d05a",
+          "circle": [
+            0.03,
+            -0.024,
+            0.0022
+          ],
+          "layer": 2
+        },
+        {
+          "page": "right",
+          "color": "#e86b6b",
+          "circle": [
+            0.045,
+            -0.028,
+            0.0025
+          ],
+          "layer": 2
+        },
+        {
+          "page": "left",
+          "color": "#f2d05a",
+          "circle": [
+            0.115,
+            0.075,
+            0.0022
+          ],
+          "layer": 2
+        },
+        {
+          "page": "left",
+          "color": "#e86b6b",
+          "circle": [
+            0.1,
+            0.085,
+            0.0025
+          ],
+          "layer": 2
+        }
+      ]
+    },
+    "rest_book_opening_deg": 180,
+    "probes": [
+      "front_corner",
+      "back_corner",
+      "front_hip",
+      "back_hip",
+      "backdrop_ridge"
+    ],
+    "fold_groups": {
+      "corners": [
+        "front_corner",
+        "left_corner",
+        "right_corner",
+        "back_corner"
+      ],
+      "chimney": [
+        "chimney_corner"
+      ],
+      "eaves": [
+        "eave"
+      ],
+      "hips": [
+        "hip"
+      ],
+      "glue": [
+        "glue"
+      ],
+      "backdrop": [
+        "backdrop_ridge",
+        "backdrop_glue"
+      ]
+    },
+    "sag_markers": [
+      "house_corner_top",
+      "house_back_top",
+      "roof_apex_front",
+      "roof_apex_back",
+      "chimney_top",
+      "backdrop_top_left",
+      "backdrop_top_right"
+    ],
+    "scope": "Paper of the house, roof, chimney and backdrop. The smoke, its strip and the tab are not modelled; the roof halves are separate along the side hips."
+  },
+  "records": [
+    {
+      "subdivisions_per_edge": 2,
+      "book_opening_deg": 60,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004573087908031369,
+      "iterations": 913,
+      "wall_time_s": 0.31782900000000003,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.0012305728678853067,
+      "probe_crease_energy_J": 0.00011993521398431605,
+      "corners_crease_energy_J": 0.000021058381360396445,
+      "corners_mean_abs_offset_deg": 48.489486545330486,
+      "chimney_crease_energy_J": 0.000011568146733120414,
+      "chimney_mean_abs_offset_deg": 48.41690417540414,
+      "eaves_crease_energy_J": 0.000008298898269307467,
+      "eaves_mean_abs_offset_deg": 29.408789516981212,
+      "hips_crease_energy_J": 0.00002232423084043887,
+      "hips_mean_abs_offset_deg": 68.56597453542513,
+      "glue_crease_energy_J": 0.000025276659867419847,
+      "glue_mean_abs_offset_deg": 67.89631503613734,
+      "backdrop_crease_energy_J": 0.000031408896913632985,
+      "backdrop_mean_abs_offset_deg": 64.15970110987693,
+      "front_corner_rigid_opening_deg": 41.409622109270856,
+      "front_corner_opening_deg": 41.54217542460936,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.13255331533850523,
+      "back_corner_rigid_opening_deg": 41.40962210927085,
+      "back_corner_opening_deg": 41.32428212894972,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.08533998032113033,
+      "front_hip_rigid_opening_deg": 51.31781254651056,
+      "front_hip_opening_deg": 51.51915241435717,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.20133986784661317,
+      "back_hip_rigid_opening_deg": 51.317812546510574,
+      "back_hip_opening_deg": 51.33991394503579,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": 0.022101398525215643,
+      "backdrop_ridge_rigid_opening_deg": 41.40962210927085,
+      "backdrop_ridge_opening_deg": 41.70719340821317,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.2975712989423229,
+      "house_corner_top_sag_mm": 0.04993465311290042,
+      "house_corner_top_drop_mm": 0.047089912004760065,
+      "house_back_top_sag_mm": 0.09923470944301914,
+      "house_back_top_drop_mm": 0.018396635935474803,
+      "roof_apex_front_sag_mm": 0.05599442104709456,
+      "roof_apex_front_drop_mm": 0.05276908003683245,
+      "roof_apex_back_sag_mm": 0.14919036595370058,
+      "roof_apex_back_drop_mm": 0.09462137695066819,
+      "chimney_top_sag_mm": 0.13477850893838444,
+      "chimney_top_drop_mm": 0.08782249483677007,
+      "backdrop_top_left_sag_mm": 1.9901047389077344,
+      "backdrop_top_left_drop_mm": 0.6304348118913172,
+      "backdrop_top_right_sag_mm": 1.3001161658674434,
+      "backdrop_top_right_drop_mm": 0.40013085430883055,
+      "max_displacement_from_rigid_mm": 2.0222550150720098,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00004499999999999996,
+      "free_hinge_vertices": 68,
+      "crease_segments": 52,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 1.7809114334958214e-13,
+      "scaled_crease_probe_fd_error": 1.4769334410780733e-10,
+      "max_combined_fd_error_N": 4.141341078661015e-12
+    },
+    {
+      "subdivisions_per_edge": 2,
+      "book_opening_deg": 60,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004366040837280033,
+      "iterations": 788,
+      "wall_time_s": 0.26771040000000007,
+      "crease_energy_J": 0.00011777458297292911,
+      "total_energy_J": 0.0013494106306557625,
+      "probe_crease_energy_J": 0.00011777458297292911,
+      "corners_crease_energy_J": 0.000020507816668156808,
+      "corners_mean_abs_offset_deg": 47.82718153576852,
+      "chimney_crease_energy_J": 0.000010695640036980123,
+      "chimney_mean_abs_offset_deg": 46.555026607854906,
+      "eaves_crease_energy_J": 0.000008069169771541084,
+      "eaves_mean_abs_offset_deg": 28.998442481181876,
+      "hips_crease_energy_J": 0.000021869519416445243,
+      "hips_mean_abs_offset_deg": 67.8634205072668,
+      "glue_crease_energy_J": 0.000025461149416830822,
+      "glue_mean_abs_offset_deg": 68.14356461885856,
+      "backdrop_crease_energy_J": 0.000031171287662975014,
+      "backdrop_mean_abs_offset_deg": 63.959939656400536,
+      "front_corner_rigid_opening_deg": 41.409622109270856,
+      "front_corner_opening_deg": 41.9331259662491,
+      "front_corner_change_vs_off_deg": 0.3909505416397394,
+      "front_corner_change_vs_rigid_deg": 0.5235038569782446,
+      "back_corner_rigid_opening_deg": 41.40962210927085,
+      "back_corner_opening_deg": 41.42558590854754,
+      "back_corner_change_vs_off_deg": 0.10130377959782066,
+      "back_corner_change_vs_rigid_deg": 0.015963799276690338,
+      "front_hip_rigid_opening_deg": 51.31781254651056,
+      "front_hip_opening_deg": 52.291623922258786,
+      "front_hip_change_vs_off_deg": 0.7724715079016136,
+      "front_hip_change_vs_rigid_deg": 0.9738113757482267,
+      "back_hip_rigid_opening_deg": 51.317812546510574,
+      "back_hip_opening_deg": 51.83848467617047,
+      "back_hip_change_vs_off_deg": 0.4985707311346772,
+      "back_hip_change_vs_rigid_deg": 0.5206721296598928,
+      "backdrop_ridge_rigid_opening_deg": 41.40962210927085,
+      "backdrop_ridge_opening_deg": 41.48631648708242,
+      "backdrop_ridge_change_vs_off_deg": -0.22087692113075263,
+      "backdrop_ridge_change_vs_rigid_deg": 0.07669437781157029,
+      "house_corner_top_sag_mm": 0.05207673767281876,
+      "house_corner_top_drop_mm": 0.049000601686510076,
+      "house_back_top_sag_mm": 0.4297128377977748,
+      "house_back_top_drop_mm": -0.05754941613486664,
+      "roof_apex_front_sag_mm": 0.08513270928169903,
+      "roof_apex_front_drop_mm": 0.052087765149075316,
+      "roof_apex_back_sag_mm": 0.6007387963589148,
+      "roof_apex_back_drop_mm": 0.32098426425161697,
+      "chimney_top_sag_mm": 0.4354429365290691,
+      "chimney_top_drop_mm": 0.19575888485384718,
+      "backdrop_top_left_sag_mm": 1.6096987142009898,
+      "backdrop_top_left_drop_mm": 0.533456864951945,
+      "backdrop_top_right_sag_mm": 0.93325252461713,
+      "backdrop_top_right_drop_mm": 0.308583465299328,
+      "max_displacement_from_rigid_mm": 1.670719585489543,
+      "max_displacement_from_off_mm": 0.4984175750679798,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00004499999999999996,
+      "free_hinge_vertices": 68,
+      "crease_segments": 52,
+      "max_free_crease_gradient_N": 0.0012909838726327873,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 1.204558642501491e-13,
+      "scaled_crease_probe_fd_error": 1.017244869723193e-10,
+      "max_combined_fd_error_N": 8.197271050241105e-12
+    },
+    {
+      "subdivisions_per_edge": 2,
+      "book_opening_deg": 90,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004975775882100163,
+      "iterations": 742,
+      "wall_time_s": 0.18272899999999992,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.0011474548447716795,
+      "probe_crease_energy_J": 0.00006227713995185805,
+      "corners_crease_energy_J": 0.000008007009565793005,
+      "corners_mean_abs_offset_deg": 29.89957199821824,
+      "chimney_crease_energy_J": 0.000004395695785429276,
+      "chimney_mean_abs_offset_deg": 29.845504516560247,
+      "eaves_crease_energy_J": 0.000004149084346798197,
+      "eaves_mean_abs_offset_deg": 20.79420142058533,
+      "hips_crease_energy_J": 0.000009338164137092275,
+      "hips_mean_abs_offset_deg": 44.345540161241644,
+      "glue_crease_energy_J": 0.0000164959404363183,
+      "glue_mean_abs_offset_deg": 54.84978076763389,
+      "backdrop_crease_energy_J": 0.000019891245680426998,
+      "backdrop_mean_abs_offset_deg": 50.0635944594382,
+      "front_corner_rigid_opening_deg": 59.99999999999999,
+      "front_corner_opening_deg": 60.14214776357874,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.14214776357874825,
+      "back_corner_rigid_opening_deg": 59.999999999999986,
+      "back_corner_opening_deg": 59.917717335283115,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.08228266471687107,
+      "front_hip_rigid_opening_deg": 75.52248781407008,
+      "front_hip_opening_deg": 75.73897766452097,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.2164898504508983,
+      "back_hip_rigid_opening_deg": 75.52248781407009,
+      "back_hip_opening_deg": 75.54346328549393,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": 0.0209754714238386,
+      "backdrop_ridge_rigid_opening_deg": 60.00000000000002,
+      "backdrop_ridge_opening_deg": 60.373150516935254,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.37315051693523316,
+      "house_corner_top_sag_mm": 0.04650063772844261,
+      "house_corner_top_drop_mm": 0.042256531888627824,
+      "house_back_top_sag_mm": 0.10646739836007246,
+      "house_back_top_drop_mm": 0.016119148783064197,
+      "roof_apex_front_sag_mm": 0.05405543813680366,
+      "roof_apex_front_drop_mm": 0.05141735882363552,
+      "roof_apex_back_sag_mm": 0.16947025927915968,
+      "roof_apex_back_drop_mm": 0.10761037900094972,
+      "chimney_top_sag_mm": 0.13694396216109134,
+      "chimney_top_drop_mm": 0.08757887067761816,
+      "backdrop_top_left_sag_mm": 2.483848091764073,
+      "backdrop_top_left_drop_mm": 0.8569073660791016,
+      "backdrop_top_right_sag_mm": 1.6843023964314732,
+      "backdrop_top_right_drop_mm": 0.5653552504852749,
+      "max_displacement_from_rigid_mm": 2.5242481662868097,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000044999999999999996,
+      "free_hinge_vertices": 68,
+      "crease_segments": 52,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 7.761575670367504e-14,
+      "scaled_crease_probe_fd_error": 1.1118026985470541e-10,
+      "max_combined_fd_error_N": 4.32792283998687e-12
+    },
+    {
+      "subdivisions_per_edge": 2,
+      "book_opening_deg": 90,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004960054516918048,
+      "iterations": 798,
+      "wall_time_s": 0.2017458999999999,
+      "crease_energy_J": 0.00006136675696836399,
+      "total_energy_J": 0.0012092717694227244,
+      "probe_crease_energy_J": 0.00006136675696836399,
+      "corners_crease_energy_J": 0.000007798660703113465,
+      "corners_mean_abs_offset_deg": 29.493784625777277,
+      "chimney_crease_energy_J": 0.000004097248781756807,
+      "chimney_mean_abs_offset_deg": 28.8144056566544,
+      "eaves_crease_energy_J": 0.000004027344937217699,
+      "eaves_mean_abs_offset_deg": 20.486608355796996,
+      "hips_crease_energy_J": 0.000009132878544091932,
+      "hips_mean_abs_offset_deg": 43.85489939990573,
+      "glue_crease_energy_J": 0.000016591007284498136,
+      "glue_mean_abs_offset_deg": 55.0075577788921,
+      "backdrop_crease_energy_J": 0.000019719616717685945,
+      "backdrop_mean_abs_offset_deg": 49.89024846343117,
+      "front_corner_rigid_opening_deg": 59.99999999999999,
+      "front_corner_opening_deg": 60.38356176175506,
+      "front_corner_change_vs_off_deg": 0.24141399817631992,
+      "front_corner_change_vs_rigid_deg": 0.3835617617550682,
+      "back_corner_rigid_opening_deg": 59.999999999999986,
+      "back_corner_opening_deg": 59.99834804937826,
+      "back_corner_change_vs_off_deg": 0.08063071409514322,
+      "back_corner_change_vs_rigid_deg": -0.001651950621727849,
+      "front_hip_rigid_opening_deg": 75.52248781407008,
+      "front_hip_opening_deg": 76.26549217015237,
+      "front_hip_change_vs_off_deg": 0.5265145056313969,
+      "front_hip_change_vs_rigid_deg": 0.7430043560822952,
+      "back_hip_rigid_opening_deg": 75.52248781407009,
+      "back_hip_opening_deg": 75.9147631720806,
+      "back_hip_change_vs_off_deg": 0.37129988658666946,
+      "back_hip_change_vs_rigid_deg": 0.39227535801050806,
+      "backdrop_ridge_rigid_opening_deg": 60.00000000000002,
+      "backdrop_ridge_opening_deg": 60.18056890449066,
+      "backdrop_ridge_change_vs_off_deg": -0.1925816124445916,
+      "backdrop_ridge_change_vs_rigid_deg": 0.18056890449064156,
+      "house_corner_top_sag_mm": 0.047134430172578394,
+      "house_corner_top_drop_mm": 0.043388913788716676,
+      "house_back_top_sag_mm": 0.3846755053544808,
+      "house_back_top_drop_mm": -0.06506772904489588,
+      "roof_apex_front_sag_mm": 0.11730967738763416,
+      "roof_apex_front_drop_mm": 0.06313007960360995,
+      "roof_apex_back_sag_mm": 0.5680888632242512,
+      "roof_apex_back_drop_mm": 0.3115316190354517,
+      "chimney_top_sag_mm": 0.36916144137183815,
+      "chimney_top_drop_mm": 0.16990175970280075,
+      "backdrop_top_left_sag_mm": 2.1384733206327424,
+      "backdrop_top_left_drop_mm": 0.7477857826754808,
+      "backdrop_top_right_sag_mm": 1.3608089482686312,
+      "backdrop_top_right_drop_mm": 0.4651650921048134,
+      "max_displacement_from_rigid_mm": 2.202510607874144,
+      "max_displacement_from_off_mm": 0.4006410121876974,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000044999999999999996,
+      "free_hinge_vertices": 68,
+      "crease_segments": 52,
+      "max_free_crease_gradient_N": 0.0008267572002138167,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 9.78408163949257e-14,
+      "scaled_crease_probe_fd_error": 1.420515751381268e-10,
+      "max_combined_fd_error_N": 4.4422874621835176e-12
+    },
+    {
+      "subdivisions_per_edge": 2,
+      "book_opening_deg": 120,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.0034203733589987097,
+      "iterations": 765,
+      "wall_time_s": 0.14145270000000004,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.0010377746950979054,
+      "probe_crease_energy_J": 0.000025151165591964484,
+      "corners_crease_energy_J": 0.0000018670465031144093,
+      "corners_mean_abs_offset_deg": 14.438924579832484,
+      "chimney_crease_energy_J": 0.0000010320126907514903,
+      "chimney_mean_abs_offset_deg": 14.461307084448283,
+      "eaves_crease_energy_J": 0.0000013166576035642009,
+      "eaves_mean_abs_offset_deg": 11.713870885813707,
+      "hips_crease_energy_J": 0.000002457202214245295,
+      "hips_mean_abs_offset_deg": 22.747717248771885,
+      "glue_crease_energy_J": 0.000008467891923326317,
+      "glue_mean_abs_offset_deg": 39.29832262992106,
+      "backdrop_crease_energy_J": 0.000010010354656962771,
+      "backdrop_mean_abs_offset_deg": 34.56355927310502,
+      "front_corner_rigid_opening_deg": 75.52248781407008,
+      "front_corner_opening_deg": 75.61019502812405,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.08770721405397808,
+      "back_corner_rigid_opening_deg": 75.52248781407002,
+      "back_corner_opening_deg": 75.47812968425343,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.04435812981658671,
+      "front_hip_rigid_opening_deg": 97.18075578145826,
+      "front_hip_opening_deg": 97.2961865624289,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.11543078097064097,
+      "back_hip_rigid_opening_deg": 97.18075578145826,
+      "back_hip_opening_deg": 97.15805123388553,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": -0.02270454757272944,
+      "backdrop_ridge_rigid_opening_deg": 75.52248781407008,
+      "backdrop_ridge_opening_deg": 75.88001424254017,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.35752642847009497,
+      "house_corner_top_sag_mm": 0.030229778017441738,
+      "house_corner_top_drop_mm": 0.026823018941038446,
+      "house_back_top_sag_mm": 0.05349366016379102,
+      "house_back_top_drop_mm": 0.04883746567475866,
+      "roof_apex_front_sag_mm": 0.053127018539002924,
+      "roof_apex_front_drop_mm": 0.04570614425945807,
+      "roof_apex_back_sag_mm": 0.07160389417894222,
+      "roof_apex_back_drop_mm": 0.06473725335570668,
+      "chimney_top_sag_mm": 0.0638610044893404,
+      "chimney_top_drop_mm": 0.055458615993389526,
+      "backdrop_top_left_sag_mm": 2.4043668158983906,
+      "backdrop_top_left_drop_mm": 0.7583552581904851,
+      "backdrop_top_right_sag_mm": 1.6617896242101973,
+      "backdrop_top_right_drop_mm": 0.510936213849067,
+      "max_displacement_from_rigid_mm": 2.4433954598757897,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00004499999999999996,
+      "free_hinge_vertices": 68,
+      "crease_segments": 52,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 6.65662728931149e-14,
+      "scaled_crease_probe_fd_error": 1.5568611208840272e-10,
+      "max_combined_fd_error_N": 4.781546669431437e-12
+    },
+    {
+      "subdivisions_per_edge": 2,
+      "book_opening_deg": 120,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.0039783659044732465,
+      "iterations": 762,
+      "wall_time_s": 0.18900619999999982,
+      "crease_energy_J": 0.00002486688213086458,
+      "total_energy_J": 0.0010627824499296853,
+      "probe_crease_energy_J": 0.00002486688213086458,
+      "corners_crease_energy_J": 0.0000018187175704618717,
+      "corners_mean_abs_offset_deg": 14.244584947160288,
+      "chimney_crease_energy_J": 9.661283130016302e-7,
+      "chimney_mean_abs_offset_deg": 13.992020740523033,
+      "eaves_crease_energy_J": 0.0000012736401851948766,
+      "eaves_mean_abs_offset_deg": 11.520806634806222,
+      "hips_crease_energy_J": 0.0000023970746930564013,
+      "hips_mean_abs_offset_deg": 22.467422176146943,
+      "glue_crease_energy_J": 0.000008500158065086314,
+      "glue_mean_abs_offset_deg": 39.37311214487698,
+      "backdrop_crease_energy_J": 0.000009911163304063491,
+      "backdrop_mean_abs_offset_deg": 34.42781250114347,
+      "front_corner_rigid_opening_deg": 75.52248781407008,
+      "front_corner_opening_deg": 75.72169183667512,
+      "front_corner_change_vs_off_deg": 0.1114968085510668,
+      "front_corner_change_vs_rigid_deg": 0.19920402260504488,
+      "back_corner_rigid_opening_deg": 75.52248781407002,
+      "back_corner_opening_deg": 75.5291299304628,
+      "back_corner_change_vs_off_deg": 0.05100024620936949,
+      "back_corner_change_vs_rigid_deg": 0.006642116392782782,
+      "front_hip_rigid_opening_deg": 97.18075578145826,
+      "front_hip_opening_deg": 97.5880759135621,
+      "front_hip_change_vs_off_deg": 0.29188935113319303,
+      "front_hip_change_vs_rigid_deg": 0.407320132103834,
+      "back_hip_rigid_opening_deg": 97.18075578145826,
+      "back_hip_opening_deg": 97.38693996696381,
+      "back_hip_change_vs_off_deg": 0.2288887330782785,
+      "back_hip_change_vs_rigid_deg": 0.20618418550554907,
+      "backdrop_ridge_rigid_opening_deg": 75.52248781407008,
+      "backdrop_ridge_opening_deg": 75.73032461634737,
+      "backdrop_ridge_change_vs_off_deg": -0.1496896261927958,
+      "backdrop_ridge_change_vs_rigid_deg": 0.20783680227729917,
+      "house_corner_top_sag_mm": 0.028773167429389162,
+      "house_corner_top_drop_mm": 0.026171634988123027,
+      "house_back_top_sag_mm": 0.17351224341385638,
+      "house_back_top_drop_mm": -0.014739628128215831,
+      "roof_apex_front_sag_mm": 0.11999840275626418,
+      "roof_apex_front_drop_mm": 0.07093666403563959,
+      "roof_apex_back_sag_mm": 0.3074366558166845,
+      "roof_apex_back_drop_mm": 0.19019224270425128,
+      "chimney_top_sag_mm": 0.17712239847307928,
+      "chimney_top_drop_mm": 0.09046396079837038,
+      "backdrop_top_left_sag_mm": 2.126297862583698,
+      "backdrop_top_left_drop_mm": 0.674985997355021,
+      "backdrop_top_right_sag_mm": 1.3999775628902047,
+      "backdrop_top_right_drop_mm": 0.43425910712960314,
+      "max_displacement_from_rigid_mm": 2.182451410040559,
+      "max_displacement_from_off_mm": 0.27822897063679936,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00004499999999999996,
+      "free_hinge_vertices": 68,
+      "crease_segments": 52,
+      "max_free_crease_gradient_N": 0.0004419643967450466,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 4.710901807536416e-14,
+      "scaled_crease_probe_fd_error": 1.1104598567972751e-10,
+      "max_combined_fd_error_N": 4.808902503094202e-12
+    },
+    {
+      "subdivisions_per_edge": 4,
+      "book_opening_deg": 60,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004723402320697022,
+      "iterations": 2176,
+      "wall_time_s": 1.6201612,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.0012305778167154596,
+      "probe_crease_energy_J": 0.00011992652848105375,
+      "corners_crease_energy_J": 0.0000210600378888693,
+      "corners_mean_abs_offset_deg": 48.49145030403716,
+      "chimney_crease_energy_J": 0.000011570862742750314,
+      "chimney_mean_abs_offset_deg": 48.42258722370323,
+      "eaves_crease_energy_J": 0.000008300225858363914,
+      "eaves_mean_abs_offset_deg": 29.411139440273157,
+      "hips_crease_energy_J": 0.000022328582271377395,
+      "hips_mean_abs_offset_deg": 68.57264716813788,
+      "glue_crease_energy_J": 0.00002527830703865863,
+      "glue_mean_abs_offset_deg": 67.89852574617531,
+      "backdrop_crease_energy_J": 0.000031388512681034174,
+      "backdrop_mean_abs_offset_deg": 64.14643157787336,
+      "front_corner_rigid_opening_deg": 41.40962210927085,
+      "front_corner_opening_deg": 41.554573002792225,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.1449508935213757,
+      "back_corner_rigid_opening_deg": 41.40962210927086,
+      "back_corner_opening_deg": 41.311664527902224,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.09795758136863952,
+      "front_hip_rigid_opening_deg": 51.317812546510574,
+      "front_hip_opening_deg": 51.53368598317385,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.21587343666327286,
+      "back_hip_rigid_opening_deg": 51.31781254651052,
+      "back_hip_opening_deg": 51.311648963699895,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": -0.006163582810621904,
+      "backdrop_ridge_rigid_opening_deg": 41.40962210927085,
+      "backdrop_ridge_opening_deg": 41.58870039570106,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.17907828643021162,
+      "house_corner_top_sag_mm": 0.05148045088787725,
+      "house_corner_top_drop_mm": 0.04861514476721743,
+      "house_back_top_sag_mm": 0.09741490167988816,
+      "house_back_top_drop_mm": 0.02133934435134821,
+      "roof_apex_front_sag_mm": 0.057428384990866936,
+      "roof_apex_front_drop_mm": 0.05392643917871698,
+      "roof_apex_back_sag_mm": 0.1468342252148796,
+      "roof_apex_back_drop_mm": 0.09423406441101678,
+      "chimney_top_sag_mm": 0.13486505650176053,
+      "chimney_top_drop_mm": 0.08878863317260399,
+      "backdrop_top_left_sag_mm": 1.8747536382931769,
+      "backdrop_top_left_drop_mm": 0.6194680208102543,
+      "backdrop_top_right_sag_mm": 1.210210368707983,
+      "backdrop_top_right_drop_mm": 0.38574515699511813,
+      "max_displacement_from_rigid_mm": 1.9036833020432358,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00002249999999999997,
+      "free_hinge_vertices": 199,
+      "crease_segments": 104,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 1.5430251477585588e-13,
+      "scaled_crease_probe_fd_error": 1.2798342368624736e-10,
+      "max_combined_fd_error_N": 4.965813323693988e-12
+    },
+    {
+      "subdivisions_per_edge": 4,
+      "book_opening_deg": 60,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004461325268300626,
+      "iterations": 2280,
+      "wall_time_s": 2.5281684999999996,
+      "crease_energy_J": 0.00011770213784013424,
+      "total_energy_J": 0.0013493758328153754,
+      "probe_crease_energy_J": 0.00011770213784013424,
+      "corners_crease_energy_J": 0.000020501058261833667,
+      "corners_mean_abs_offset_deg": 47.821946829543705,
+      "chimney_crease_energy_J": 0.00001074922880236976,
+      "chimney_mean_abs_offset_deg": 46.67145349919131,
+      "eaves_crease_energy_J": 0.00000805499010175823,
+      "eaves_mean_abs_offset_deg": 28.972893198242478,
+      "hips_crease_energy_J": 0.00002183105478781548,
+      "hips_mean_abs_offset_deg": 67.80367755537932,
+      "glue_crease_energy_J": 0.000025429620804872197,
+      "glue_mean_abs_offset_deg": 68.10135827723852,
+      "backdrop_crease_energy_J": 0.00003113618508148487,
+      "backdrop_mean_abs_offset_deg": 63.9272400669006,
+      "front_corner_rigid_opening_deg": 41.40962210927085,
+      "front_corner_opening_deg": 42.03695244409458,
+      "front_corner_change_vs_off_deg": 0.4823794413023563,
+      "front_corner_change_vs_rigid_deg": 0.627330334823732,
+      "back_corner_rigid_opening_deg": 41.40962210927086,
+      "back_corner_opening_deg": 41.456747799502395,
+      "back_corner_change_vs_off_deg": 0.14508327160017132,
+      "back_corner_change_vs_rigid_deg": 0.04712569023153179,
+      "front_hip_rigid_opening_deg": 51.317812546510574,
+      "front_hip_opening_deg": 52.419523362145206,
+      "front_hip_change_vs_off_deg": 0.8858373789713596,
+      "front_hip_change_vs_rigid_deg": 1.1017108156346325,
+      "back_hip_rigid_opening_deg": 51.31781254651052,
+      "back_hip_opening_deg": 51.88854821195787,
+      "back_hip_change_vs_off_deg": 0.5768992482579733,
+      "back_hip_change_vs_rigid_deg": 0.5707356654473514,
+      "backdrop_ridge_rigid_opening_deg": 41.40962210927085,
+      "backdrop_ridge_opening_deg": 41.44168549631979,
+      "backdrop_ridge_change_vs_off_deg": -0.14701489938126855,
+      "backdrop_ridge_change_vs_rigid_deg": 0.03206338704894307,
+      "house_corner_top_sag_mm": 0.054878546462825153,
+      "house_corner_top_drop_mm": 0.051388379004198986,
+      "house_back_top_sag_mm": 0.41614301094075795,
+      "house_back_top_drop_mm": -0.05320713455458925,
+      "roof_apex_front_sag_mm": 0.08383256699115642,
+      "roof_apex_front_drop_mm": 0.05280255449398308,
+      "roof_apex_back_sag_mm": 0.5864754323587303,
+      "roof_apex_back_drop_mm": 0.3167533057241434,
+      "chimney_top_sag_mm": 0.4326605989005293,
+      "chimney_top_drop_mm": 0.19286468639095888,
+      "backdrop_top_left_sag_mm": 1.5284742163671978,
+      "backdrop_top_left_drop_mm": 0.5306477477587668,
+      "backdrop_top_right_sag_mm": 0.8817922622199272,
+      "backdrop_top_right_drop_mm": 0.3031325708854199,
+      "max_displacement_from_rigid_mm": 1.5864949309681247,
+      "max_displacement_from_off_mm": 0.4873166534035755,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00002249999999999997,
+      "free_hinge_vertices": 199,
+      "crease_segments": 104,
+      "max_free_crease_gradient_N": 0.0012882654090311588,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 1.5690254000569337e-13,
+      "scaled_crease_probe_fd_error": 1.328629071000059e-10,
+      "max_combined_fd_error_N": 4.429923306436753e-12
+    },
+    {
+      "subdivisions_per_edge": 4,
+      "book_opening_deg": 90,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.00469986594088267,
+      "iterations": 2426,
+      "wall_time_s": 3.7831695,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.001147478976035714,
+      "probe_crease_energy_J": 0.00006226210307872777,
+      "corners_crease_energy_J": 0.00000800742085216985,
+      "corners_mean_abs_offset_deg": 29.900369028641684,
+      "chimney_crease_energy_J": 0.000004396512404594312,
+      "chimney_mean_abs_offset_deg": 29.848275831794925,
+      "eaves_crease_energy_J": 0.000004149079580952467,
+      "eaves_mean_abs_offset_deg": 20.794185625497743,
+      "hips_crease_energy_J": 0.00000934077372577432,
+      "hips_mean_abs_offset_deg": 44.351715320356504,
+      "glue_crease_energy_J": 0.0000164987646740762,
+      "glue_mean_abs_offset_deg": 54.854473967559166,
+      "backdrop_crease_energy_J": 0.000019869551841160637,
+      "backdrop_mean_abs_offset_deg": 50.04764362310265,
+      "front_corner_rigid_opening_deg": 59.99999999999999,
+      "front_corner_opening_deg": 60.157903254504504,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.15790325450451093,
+      "back_corner_rigid_opening_deg": 59.99999999999997,
+      "back_corner_opening_deg": 59.90620486105411,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.09379513894586466,
+      "front_hip_rigid_opening_deg": 75.5224878140701,
+      "front_hip_opening_deg": 75.75986680688288,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.2373789928127792,
+      "back_hip_rigid_opening_deg": 75.5224878140702,
+      "back_hip_opening_deg": 75.51741394704068,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": -0.005073867029523171,
+      "backdrop_ridge_rigid_opening_deg": 59.999999999999986,
+      "backdrop_ridge_opening_deg": 60.225397032811294,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.2253970328113084,
+      "house_corner_top_sag_mm": 0.047812123923146745,
+      "house_corner_top_drop_mm": 0.04343812712831463,
+      "house_back_top_sag_mm": 0.10464225700950687,
+      "house_back_top_drop_mm": 0.019725566038533704,
+      "roof_apex_front_sag_mm": 0.054065815685248576,
+      "roof_apex_front_drop_mm": 0.05185381483070739,
+      "roof_apex_back_sag_mm": 0.16725297259477534,
+      "roof_apex_back_drop_mm": 0.10767737161249125,
+      "chimney_top_sag_mm": 0.13699219822555211,
+      "chimney_top_drop_mm": 0.08824868781046047,
+      "backdrop_top_left_sag_mm": 2.3260164002276964,
+      "backdrop_top_left_drop_mm": 0.8201626796572464,
+      "backdrop_top_right_sag_mm": 1.5736665032427661,
+      "backdrop_top_right_drop_mm": 0.5358195844004932,
+      "max_displacement_from_rigid_mm": 2.3619848700030284,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000022499999999999974,
+      "free_hinge_vertices": 199,
+      "crease_segments": 104,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 1.7647645497720355e-13,
+      "scaled_crease_probe_fd_error": 2.5289081820051094e-10,
+      "max_combined_fd_error_N": 5.2173940712513126e-12
+    },
+    {
+      "subdivisions_per_edge": 4,
+      "book_opening_deg": 90,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.003927279221773779,
+      "iterations": 2697,
+      "wall_time_s": 5.0717513,
+      "crease_energy_J": 0.0000613128486756736,
+      "total_energy_J": 0.001209261621332232,
+      "probe_crease_energy_J": 0.0000613128486756736,
+      "corners_crease_energy_J": 0.000007795377698491715,
+      "corners_mean_abs_offset_deg": 29.48926205021935,
+      "chimney_crease_energy_J": 0.000004118790025732353,
+      "chimney_mean_abs_offset_deg": 28.890019017591325,
+      "eaves_crease_energy_J": 0.000004018031225856319,
+      "eaves_mean_abs_offset_deg": 20.46286356353073,
+      "hips_crease_energy_J": 0.000009115904511179968,
+      "hips_mean_abs_offset_deg": 43.81407601943201,
+      "glue_crease_energy_J": 0.00001657508580209125,
+      "glue_mean_abs_offset_deg": 54.98115070593405,
+      "backdrop_crease_energy_J": 0.000019689659412321978,
+      "backdrop_mean_abs_offset_deg": 49.85933059685996,
+      "front_corner_rigid_opening_deg": 59.99999999999999,
+      "front_corner_opening_deg": 60.45790557802965,
+      "front_corner_change_vs_off_deg": 0.300002323525149,
+      "front_corner_change_vs_rigid_deg": 0.4579055780296599,
+      "back_corner_rigid_opening_deg": 59.99999999999997,
+      "back_corner_opening_deg": 60.01368874410749,
+      "back_corner_change_vs_off_deg": 0.10748388305338352,
+      "back_corner_change_vs_rigid_deg": 0.013688744107518858,
+      "front_hip_rigid_opening_deg": 75.5224878140701,
+      "front_hip_opening_deg": 76.3586216552199,
+      "front_hip_change_vs_off_deg": 0.5987548483370233,
+      "front_hip_change_vs_rigid_deg": 0.8361338411498025,
+      "back_hip_rigid_opening_deg": 75.5224878140702,
+      "back_hip_opening_deg": 75.94461375836998,
+      "back_hip_change_vs_off_deg": 0.4271998113293023,
+      "back_hip_change_vs_rigid_deg": 0.4221259442997791,
+      "backdrop_ridge_rigid_opening_deg": 59.999999999999986,
+      "backdrop_ridge_opening_deg": 60.09187829191848,
+      "backdrop_ridge_change_vs_off_deg": -0.13351874089281068,
+      "backdrop_ridge_change_vs_rigid_deg": 0.09187829191849772,
+      "house_corner_top_sag_mm": 0.04940545101090812,
+      "house_corner_top_drop_mm": 0.04530060724668855,
+      "house_back_top_sag_mm": 0.3727082215390038,
+      "house_back_top_drop_mm": -0.059763195025555604,
+      "roof_apex_front_sag_mm": 0.11669317215999928,
+      "roof_apex_front_drop_mm": 0.06329800934187779,
+      "roof_apex_back_sag_mm": 0.5572232973235342,
+      "roof_apex_back_drop_mm": 0.30972837597186,
+      "chimney_top_sag_mm": 0.36534851454891887,
+      "chimney_top_drop_mm": 0.16741899070818467,
+      "backdrop_top_left_sag_mm": 2.0183721861180235,
+      "backdrop_top_left_drop_mm": 0.7225760835459227,
+      "backdrop_top_right_sag_mm": 1.2805030579687522,
+      "backdrop_top_right_drop_mm": 0.44479340467293293,
+      "max_displacement_from_rigid_mm": 2.078277358968913,
+      "max_displacement_from_off_mm": 0.39205371525500954,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000022499999999999974,
+      "free_hinge_vertices": 199,
+      "crease_segments": 104,
+      "max_free_crease_gradient_N": 0.0008247520888226736,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 1.6876788595104886e-13,
+      "scaled_crease_probe_fd_error": 2.4551803272623433e-10,
+      "max_combined_fd_error_N": 4.8453811063438686e-12
+    },
+    {
+      "subdivisions_per_edge": 4,
+      "book_opening_deg": 120,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004800830768343115,
+      "iterations": 2165,
+      "wall_time_s": 2.034541100000002,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.0010377973073029594,
+      "probe_crease_energy_J": 0.000025137302837420315,
+      "corners_crease_energy_J": 0.0000018666798046242725,
+      "corners_mean_abs_offset_deg": 14.437426406104477,
+      "chimney_crease_energy_J": 0.0000010311641430276082,
+      "chimney_mean_abs_offset_deg": 14.455359682296162,
+      "eaves_crease_energy_J": 0.000001315523314856769,
+      "eaves_mean_abs_offset_deg": 11.708826043316675,
+      "hips_crease_energy_J": 0.000002457901256919828,
+      "hips_mean_abs_offset_deg": 22.750930010261385,
+      "glue_crease_energy_J": 0.00000847083798100494,
+      "glue_mean_abs_offset_deg": 39.30515817495779,
+      "backdrop_crease_energy_J": 0.000009995196336986892,
+      "backdrop_mean_abs_offset_deg": 34.54969130043229,
+      "front_corner_rigid_opening_deg": 75.52248781407008,
+      "front_corner_opening_deg": 75.623423517085,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.10093570301492605,
+      "back_corner_rigid_opening_deg": 75.52248781407005,
+      "back_corner_opening_deg": 75.47671144944204,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.04577636462801138,
+      "front_hip_rigid_opening_deg": 97.18075578145834,
+      "front_hip_opening_deg": 97.31922890177302,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.1384731203146714,
+      "back_hip_rigid_opening_deg": 97.18075578145826,
+      "back_hip_opening_deg": 97.14734124995402,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": -0.0334145315042349,
+      "backdrop_ridge_rigid_opening_deg": 75.52248781407008,
+      "backdrop_ridge_opening_deg": 75.73984500148994,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.21735718741986432,
+      "house_corner_top_sag_mm": 0.03036082147438648,
+      "house_corner_top_drop_mm": 0.026816669746111688,
+      "house_back_top_sag_mm": 0.05659165211282016,
+      "house_back_top_drop_mm": 0.05288227911816323,
+      "roof_apex_front_sag_mm": 0.053422457727797835,
+      "roof_apex_front_drop_mm": 0.04558251600965402,
+      "roof_apex_back_sag_mm": 0.07260275647769752,
+      "roof_apex_back_drop_mm": 0.06673221824178566,
+      "chimney_top_sag_mm": 0.06377050247666197,
+      "chimney_top_drop_mm": 0.056191130460001015,
+      "backdrop_top_left_sag_mm": 2.2568275592686975,
+      "backdrop_top_left_drop_mm": 0.7211826681320366,
+      "backdrop_top_right_sag_mm": 1.5578220901498054,
+      "backdrop_top_right_drop_mm": 0.48181545935455095,
+      "max_displacement_from_rigid_mm": 2.2915449761859867,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00002249999999999997,
+      "free_hinge_vertices": 199,
+      "crease_segments": 104,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 2.1539443405965697e-13,
+      "scaled_crease_probe_fd_error": 5.03691501312615e-10,
+      "max_combined_fd_error_N": 7.487260255691595e-12
+    },
+    {
+      "subdivisions_per_edge": 4,
+      "book_opening_deg": 120,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004879167332950272,
+      "iterations": 2350,
+      "wall_time_s": 2.7166911,
+      "crease_energy_J": 0.00002483529958767835,
+      "total_energy_J": 0.0010627821268746464,
+      "probe_crease_energy_J": 0.00002483529958767835,
+      "corners_crease_energy_J": 0.000001817289301460555,
+      "corners_mean_abs_offset_deg": 14.239666281010203,
+      "chimney_crease_energy_J": 9.70186046351606e-7,
+      "chimney_mean_abs_offset_deg": 14.021356431181811,
+      "eaves_crease_energy_J": 0.0000012688190990796859,
+      "eaves_mean_abs_offset_deg": 11.4989582765193,
+      "hips_crease_energy_J": 0.000002391888230488084,
+      "hips_mean_abs_offset_deg": 22.443057362384504,
+      "glue_crease_energy_J": 0.000008494864731777075,
+      "glue_mean_abs_offset_deg": 39.360846249161455,
+      "backdrop_crease_energy_J": 0.000009892252178521347,
+      "backdrop_mean_abs_offset_deg": 34.403495368753184,
+      "front_corner_rigid_opening_deg": 75.52248781407008,
+      "front_corner_opening_deg": 75.76449095255776,
+      "front_corner_change_vs_off_deg": 0.14106743547276324,
+      "front_corner_change_vs_rigid_deg": 0.24200313848768928,
+      "back_corner_rigid_opening_deg": 75.52248781407005,
+      "back_corner_opening_deg": 75.5403473231253,
+      "back_corner_change_vs_off_deg": 0.06363587368326762,
+      "back_corner_change_vs_rigid_deg": 0.01785950905525624,
+      "front_hip_rigid_opening_deg": 97.18075578145834,
+      "front_hip_opening_deg": 97.64821858278947,
+      "front_hip_change_vs_off_deg": 0.3289896810164521,
+      "front_hip_change_vs_rigid_deg": 0.4674628013311235,
+      "back_hip_rigid_opening_deg": 97.18075578145826,
+      "back_hip_opening_deg": 97.40905544453817,
+      "back_hip_change_vs_off_deg": 0.2617141945841439,
+      "back_hip_change_vs_rigid_deg": 0.228299663079909,
+      "backdrop_ridge_rigid_opening_deg": 75.52248781407008,
+      "backdrop_ridge_opening_deg": 75.63191701970769,
+      "backdrop_ridge_change_vs_off_deg": -0.10792798178225382,
+      "backdrop_ridge_change_vs_rigid_deg": 0.1094292056376105,
+      "house_corner_top_sag_mm": 0.02952609979067829,
+      "house_corner_top_drop_mm": 0.026617645656264177,
+      "house_back_top_sag_mm": 0.16726122683257988,
+      "house_back_top_drop_mm": -0.00967421000100388,
+      "roof_apex_front_sag_mm": 0.12233455507709376,
+      "roof_apex_front_drop_mm": 0.07115019781936405,
+      "roof_apex_back_sag_mm": 0.30478799559540365,
+      "roof_apex_back_drop_mm": 0.19298814513428464,
+      "chimney_top_sag_mm": 0.17599536335820698,
+      "chimney_top_drop_mm": 0.08998423316100568,
+      "backdrop_top_left_sag_mm": 2.0067540369161176,
+      "backdrop_top_left_drop_mm": 0.6460015859938578,
+      "backdrop_top_right_sag_mm": 1.3199010395877442,
+      "backdrop_top_right_drop_mm": 0.41212180869244774,
+      "max_displacement_from_rigid_mm": 2.0588730600553284,
+      "max_displacement_from_off_mm": 0.250286024173946,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00002249999999999997,
+      "free_hinge_vertices": 199,
+      "crease_segments": 104,
+      "max_free_crease_gradient_N": 0.00044150908565775067,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 2.0115387220492886e-13,
+      "scaled_crease_probe_fd_error": 4.746499481246815e-10,
+      "max_combined_fd_error_N": 5.176226196617065e-12
+    },
+    {
+      "subdivisions_per_edge": 8,
+      "book_opening_deg": 60,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004360442089204842,
+      "iterations": 8758,
+      "wall_time_s": 35.92889279999999,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.0012305841067757047,
+      "probe_crease_energy_J": 0.00011992267259151506,
+      "corners_crease_energy_J": 0.000021060950351188547,
+      "corners_mean_abs_offset_deg": 48.492513583869965,
+      "chimney_crease_energy_J": 0.000011571632262557098,
+      "chimney_mean_abs_offset_deg": 48.42419714839658,
+      "eaves_crease_energy_J": 0.000008300865212744139,
+      "eaves_mean_abs_offset_deg": 29.41227136815997,
+      "hips_crease_energy_J": 0.000022330361902736286,
+      "hips_mean_abs_offset_deg": 68.57537715871223,
+      "glue_crease_energy_J": 0.00002527836807235744,
+      "glue_mean_abs_offset_deg": 67.8986069339428,
+      "backdrop_crease_energy_J": 0.000031380494789931555,
+      "backdrop_mean_abs_offset_deg": 64.14125699340862,
+      "front_corner_rigid_opening_deg": 41.40962210927085,
+      "front_corner_opening_deg": 41.562154643774974,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.1525325345041253,
+      "back_corner_rigid_opening_deg": 41.40962210927089,
+      "back_corner_opening_deg": 41.306227354657906,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.1033947546129852,
+      "front_hip_rigid_opening_deg": 51.31781254651054,
+      "front_hip_opening_deg": 51.54000927264598,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.2221967261354436,
+      "back_hip_rigid_opening_deg": 51.31781254651027,
+      "back_hip_opening_deg": 51.301430919088595,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": -0.016381627421672817,
+      "backdrop_ridge_rigid_opening_deg": 41.40962210927085,
+      "backdrop_ridge_opening_deg": 41.52495759793033,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.11533548865948262,
+      "house_corner_top_sag_mm": 0.05196185151241946,
+      "house_corner_top_drop_mm": 0.04908358338699334,
+      "house_back_top_sag_mm": 0.09675241281005609,
+      "house_back_top_drop_mm": 0.02218703863055005,
+      "roof_apex_front_sag_mm": 0.05790654091985372,
+      "roof_apex_front_drop_mm": 0.054313592926166776,
+      "roof_apex_back_sag_mm": 0.1458882409520966,
+      "roof_apex_back_drop_mm": 0.09392142419256677,
+      "chimney_top_sag_mm": 0.13487743557977494,
+      "chimney_top_drop_mm": 0.08862061790847198,
+      "backdrop_top_left_sag_mm": 1.8221452418882562,
+      "backdrop_top_left_drop_mm": 0.6105619567175896,
+      "backdrop_top_right_sag_mm": 1.1745453071882235,
+      "backdrop_top_right_drop_mm": 0.37859187101733915,
+      "max_displacement_from_rigid_mm": 1.8494384453223498,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000006365552772796449,
+      "free_hinge_vertices": 460,
+      "crease_segments": 208,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 3.306685437617918e-13,
+      "scaled_crease_probe_fd_error": 2.742805561986091e-10,
+      "max_combined_fd_error_N": 5.241436496254085e-12
+    },
+    {
+      "subdivisions_per_edge": 8,
+      "book_opening_deg": 60,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.003985581574603168,
+      "iterations": 9383,
+      "wall_time_s": 30.546666899999998,
+      "crease_energy_J": 0.00011763978653433585,
+      "total_energy_J": 0.0013493492387203487,
+      "probe_crease_energy_J": 0.00011763978653433585,
+      "corners_crease_energy_J": 0.000020491337254008755,
+      "corners_mean_abs_offset_deg": 47.81170095245293,
+      "chimney_crease_energy_J": 0.000010769290042904697,
+      "chimney_mean_abs_offset_deg": 46.71495364150487,
+      "eaves_crease_energy_J": 0.000008044717451192593,
+      "eaves_mean_abs_offset_deg": 28.95438311123237,
+      "hips_crease_energy_J": 0.000021807777034904996,
+      "hips_mean_abs_offset_deg": 67.767516722948,
+      "glue_crease_energy_J": 0.000025409152813456893,
+      "glue_mean_abs_offset_deg": 68.07394557104656,
+      "backdrop_crease_energy_J": 0.00003111751193786795,
+      "backdrop_mean_abs_offset_deg": 63.90840253289879,
+      "front_corner_rigid_opening_deg": 41.40962210927085,
+      "front_corner_opening_deg": 42.110903481308796,
+      "front_corner_change_vs_off_deg": 0.5487488375338216,
+      "front_corner_change_vs_rigid_deg": 0.7012813720379469,
+      "back_corner_rigid_opening_deg": 41.40962210927089,
+      "back_corner_opening_deg": 41.47322017216292,
+      "back_corner_change_vs_off_deg": 0.16699281750501171,
+      "back_corner_change_vs_rigid_deg": 0.06359806289202652,
+      "front_hip_rigid_opening_deg": 51.31781254651054,
+      "front_hip_opening_deg": 52.4856191373233,
+      "front_hip_change_vs_off_deg": 0.9456098646773157,
+      "front_hip_change_vs_rigid_deg": 1.1678065908127593,
+      "back_hip_rigid_opening_deg": 51.31781254651027,
+      "back_hip_opening_deg": 51.92199043179383,
+      "back_hip_change_vs_off_deg": 0.6205595127052348,
+      "back_hip_change_vs_rigid_deg": 0.604177885283562,
+      "backdrop_ridge_rigid_opening_deg": 41.40962210927085,
+      "backdrop_ridge_opening_deg": 41.424982554745604,
+      "backdrop_ridge_change_vs_off_deg": -0.0999750431847275,
+      "backdrop_ridge_change_vs_rigid_deg": 0.015360445474755124,
+      "house_corner_top_sag_mm": 0.05577078294957084,
+      "house_corner_top_drop_mm": 0.05211476958135591,
+      "house_back_top_sag_mm": 0.4110249558038317,
+      "house_back_top_drop_mm": -0.05187268532366729,
+      "roof_apex_front_sag_mm": 0.08347268761814143,
+      "roof_apex_front_drop_mm": 0.0529252134222058,
+      "roof_apex_back_sag_mm": 0.5811717737882653,
+      "roof_apex_back_drop_mm": 0.31514344590066745,
+      "chimney_top_sag_mm": 0.4339943459426031,
+      "chimney_top_drop_mm": 0.1913436225042947,
+      "backdrop_top_left_sag_mm": 1.496952311039322,
+      "backdrop_top_left_drop_mm": 0.5268310779367458,
+      "backdrop_top_right_sag_mm": 0.8617967710409647,
+      "backdrop_top_right_drop_mm": 0.29970239478900595,
+      "max_displacement_from_rigid_mm": 1.553622246480622,
+      "max_displacement_from_off_mm": 0.48406501698848436,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.00000636542856358013,
+      "free_hinge_vertices": 460,
+      "crease_segments": 208,
+      "max_free_crease_gradient_N": 0.0012866654199187825,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 2.8584816805232727e-13,
+      "scaled_crease_probe_fd_error": 2.4243655915783684e-10,
+      "max_combined_fd_error_N": 5.492420860476467e-12
+    },
+    {
+      "subdivisions_per_edge": 8,
+      "book_opening_deg": 90,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004935976427001723,
+      "iterations": 7859,
+      "wall_time_s": 23.490214799999986,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.0011474924429000495,
+      "probe_crease_energy_J": 0.00006225672568620002,
+      "corners_crease_energy_J": 0.000008007887099112319,
+      "corners_mean_abs_offset_deg": 29.901241747952405,
+      "chimney_crease_energy_J": 0.000004396728206706586,
+      "chimney_mean_abs_offset_deg": 29.849007888066698,
+      "eaves_crease_energy_J": 0.0000041493968373588064,
+      "eaves_mean_abs_offset_deg": 20.794979583911704,
+      "hips_crease_energy_J": 0.0000093420661509279,
+      "hips_mean_abs_offset_deg": 44.354778532902195,
+      "glue_crease_energy_J": 0.000016499219435940927,
+      "glue_mean_abs_offset_deg": 54.855228898107804,
+      "backdrop_crease_energy_J": 0.000019861427956153474,
+      "backdrop_mean_abs_offset_deg": 50.04178985623293,
+      "front_corner_rigid_opening_deg": 60.00000000000001,
+      "front_corner_opening_deg": 60.166726628090814,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.16672662809080663,
+      "back_corner_rigid_opening_deg": 59.99999999999988,
+      "back_corner_opening_deg": 59.90131890711035,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.09868109288952809,
+      "front_hip_rigid_opening_deg": 75.5224878140701,
+      "front_hip_opening_deg": 75.76860968407087,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.24612187000076347,
+      "back_hip_rigid_opening_deg": 75.52248781407032,
+      "back_hip_opening_deg": 75.50828198049864,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": -0.014205833571679705,
+      "backdrop_ridge_rigid_opening_deg": 59.999999999999986,
+      "backdrop_ridge_opening_deg": 60.14720449759096,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.14720449759097676,
+      "house_corner_top_sag_mm": 0.04819861326043826,
+      "house_corner_top_drop_mm": 0.04377692790204918,
+      "house_back_top_sag_mm": 0.10378551324145259,
+      "house_back_top_drop_mm": 0.020803125837395853,
+      "roof_apex_front_sag_mm": 0.053944226436134814,
+      "roof_apex_front_drop_mm": 0.05194468271128849,
+      "roof_apex_back_sag_mm": 0.16601673030594868,
+      "roof_apex_back_drop_mm": 0.10731479649542242,
+      "chimney_top_sag_mm": 0.1365805517263897,
+      "chimney_top_drop_mm": 0.08785155552304413,
+      "backdrop_top_left_sag_mm": 2.2617629334188076,
+      "backdrop_top_left_drop_mm": 0.8031987034429755,
+      "backdrop_top_right_sag_mm": 1.53244566622242,
+      "backdrop_top_right_drop_mm": 0.524086165689483,
+      "max_displacement_from_rigid_mm": 2.2956861023929123,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000006366879581125095,
+      "free_hinge_vertices": 460,
+      "crease_segments": 208,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 5.473049314100309e-13,
+      "scaled_crease_probe_fd_error": 7.843679893105838e-10,
+      "max_combined_fd_error_N": 4.936875032585976e-12
+    },
+    {
+      "subdivisions_per_edge": 8,
+      "book_opening_deg": 90,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004671205295049258,
+      "iterations": 9343,
+      "wall_time_s": 31.10162360000002,
+      "crease_energy_J": 0.0000612742552168241,
+      "total_energy_J": 0.001209252952062665,
+      "probe_crease_energy_J": 0.0000612742552168241,
+      "corners_crease_energy_J": 0.00000779148558608128,
+      "corners_mean_abs_offset_deg": 29.482577833996537,
+      "chimney_crease_energy_J": 0.00000412655943202488,
+      "chimney_mean_abs_offset_deg": 28.917236508879633,
+      "eaves_crease_energy_J": 0.000004012163693704041,
+      "eaves_mean_abs_offset_deg": 20.44789822915241,
+      "hips_crease_energy_J": 0.000009105806824852763,
+      "hips_mean_abs_offset_deg": 43.78979571285817,
+      "glue_crease_energy_J": 0.000016563357634100178,
+      "glue_mean_abs_offset_deg": 54.96169302054626,
+      "backdrop_crease_energy_J": 0.000019674882046060938,
+      "backdrop_mean_abs_offset_deg": 49.842566250555706,
+      "front_corner_rigid_opening_deg": 60.00000000000001,
+      "front_corner_opening_deg": 60.50960861985211,
+      "front_corner_change_vs_off_deg": 0.3428819917612955,
+      "front_corner_change_vs_rigid_deg": 0.5096086198521022,
+      "back_corner_rigid_opening_deg": 59.99999999999988,
+      "back_corner_opening_deg": 60.02142235625796,
+      "back_corner_change_vs_off_deg": 0.12010344914760651,
+      "back_corner_change_vs_rigid_deg": 0.021422356258078423,
+      "front_hip_rigid_opening_deg": 75.5224878140701,
+      "front_hip_opening_deg": 76.40674594198731,
+      "front_hip_change_vs_off_deg": 0.6381362579164431,
+      "front_hip_change_vs_rigid_deg": 0.8842581279172066,
+      "back_hip_rigid_opening_deg": 75.52248781407032,
+      "back_hip_opening_deg": 75.9665911522911,
+      "back_hip_change_vs_off_deg": 0.45830917179246455,
+      "back_hip_change_vs_rigid_deg": 0.44410333822078485,
+      "backdrop_ridge_rigid_opening_deg": 59.999999999999986,
+      "backdrop_ridge_opening_deg": 60.05053423152548,
+      "backdrop_ridge_change_vs_off_deg": -0.09667026606548035,
+      "backdrop_ridge_change_vs_rigid_deg": 0.05053423152549641,
+      "house_corner_top_sag_mm": 0.05014321725207657,
+      "house_corner_top_drop_mm": 0.0458937515752586,
+      "house_back_top_sag_mm": 0.3684139836483971,
+      "house_back_top_drop_mm": -0.058206730445931054,
+      "roof_apex_front_sag_mm": 0.11645201876352806,
+      "roof_apex_front_drop_mm": 0.06329130929176585,
+      "roof_apex_back_sag_mm": 0.5533357252370261,
+      "roof_apex_back_drop_mm": 0.3090010211648647,
+      "chimney_top_sag_mm": 0.3652249098255088,
+      "chimney_top_drop_mm": 0.16604041181189633,
+      "backdrop_top_left_sag_mm": 1.9693111656642441,
+      "backdrop_top_left_drop_mm": 0.7102021414089887,
+      "backdrop_top_right_sag_mm": 1.247167717188857,
+      "backdrop_top_right_drop_mm": 0.43546925431826866,
+      "max_displacement_from_rigid_mm": 2.0273759806119096,
+      "max_displacement_from_off_mm": 0.3893939887966134,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000006366722377882519,
+      "free_hinge_vertices": 460,
+      "crease_segments": 208,
+      "max_free_crease_gradient_N": 0.0008236435782615455,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 6.016888376425555e-13,
+      "scaled_crease_probe_fd_error": 8.764300452305579e-10,
+      "max_combined_fd_error_N": 5.581246902855881e-12
+    },
+    {
+      "subdivisions_per_edge": 8,
+      "book_opening_deg": 120,
+      "crease_stiffness_N_rad2": 0,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.0038059747783654348,
+      "iterations": 7465,
+      "wall_time_s": 22.60293789999999,
+      "crease_energy_J": 0,
+      "total_energy_J": 0.0010378097726366398,
+      "probe_crease_energy_J": 0.00002513171224647069,
+      "corners_crease_energy_J": 0.0000018666266398773025,
+      "corners_mean_abs_offset_deg": 14.437181579564221,
+      "chimney_crease_energy_J": 0.0000010307714844949625,
+      "chimney_mean_abs_offset_deg": 14.452606786485351,
+      "eaves_crease_energy_J": 0.0000013153249979571975,
+      "eaves_mean_abs_offset_deg": 11.707944632199636,
+      "hips_crease_energy_J": 0.0000024582343823223943,
+      "hips_mean_abs_offset_deg": 22.75246630313722,
+      "glue_crease_energy_J": 0.000008471660995651645,
+      "glue_mean_abs_offset_deg": 39.307067320508864,
+      "backdrop_crease_energy_J": 0.000009989093746167198,
+      "backdrop_mean_abs_offset_deg": 34.54401893241814,
+      "front_corner_rigid_opening_deg": 75.52248781407008,
+      "front_corner_opening_deg": 75.63039927482612,
+      "front_corner_change_vs_off_deg": 0,
+      "front_corner_change_vs_rigid_deg": 0.10791146075604274,
+      "back_corner_rigid_opening_deg": 75.5224878140698,
+      "back_corner_opening_deg": 75.47615004912667,
+      "back_corner_change_vs_off_deg": 0,
+      "back_corner_change_vs_rigid_deg": -0.04633776494313224,
+      "front_hip_rigid_opening_deg": 97.18075578145829,
+      "front_hip_opening_deg": 97.33000134464457,
+      "front_hip_change_vs_off_deg": 0,
+      "front_hip_change_vs_rigid_deg": 0.1492455631862839,
+      "back_hip_rigid_opening_deg": 97.18075578145834,
+      "back_hip_opening_deg": 97.1452303875301,
+      "back_hip_change_vs_off_deg": 0,
+      "back_hip_change_vs_rigid_deg": -0.03552539392823917,
+      "backdrop_ridge_rigid_opening_deg": 75.52248781407008,
+      "backdrop_ridge_opening_deg": 75.66620938103911,
+      "backdrop_ridge_change_vs_off_deg": 0,
+      "backdrop_ridge_change_vs_rigid_deg": 0.1437215669690346,
+      "house_corner_top_sag_mm": 0.030447917127578522,
+      "house_corner_top_drop_mm": 0.026842159066196858,
+      "house_back_top_sag_mm": 0.057379655138913445,
+      "house_back_top_drop_mm": 0.053838321105448284,
+      "roof_apex_front_sag_mm": 0.05321955550578437,
+      "roof_apex_front_drop_mm": 0.04546979536590445,
+      "roof_apex_back_sag_mm": 0.07295995935823527,
+      "roof_apex_back_drop_mm": 0.06725949369497386,
+      "chimney_top_sag_mm": 0.06339015107779508,
+      "chimney_top_drop_mm": 0.05601105045308086,
+      "backdrop_top_left_sag_mm": 2.193076490593609,
+      "backdrop_top_left_drop_mm": 0.7037595112375922,
+      "backdrop_top_right_sag_mm": 1.514961135815863,
+      "backdrop_top_right_drop_mm": 0.4695357677218237,
+      "max_displacement_from_rigid_mm": 2.2257819033221686,
+      "max_displacement_from_off_mm": 0,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000006368505925421104,
+      "free_hinge_vertices": 460,
+      "crease_segments": 208,
+      "max_free_crease_gradient_N": 0,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 8.251613910388589e-13,
+      "scaled_crease_probe_fd_error": 1.9298422249386103e-9,
+      "max_combined_fd_error_N": 5.992163172987078e-12
+    },
+    {
+      "subdivisions_per_edge": 8,
+      "book_opening_deg": 120,
+      "crease_stiffness_N_rad2": 0.0003,
+      "solver_status": "force_residual",
+      "residual_tolerance_N_m2": 0.005,
+      "max_iterations": 16000,
+      "force_residual_N_m2": 0.004117560173313133,
+      "iterations": 7126,
+      "wall_time_s": 22.431977200000023,
+      "crease_energy_J": 0.000024816083900598208,
+      "total_energy_J": 0.0010627824068148537,
+      "probe_crease_energy_J": 0.000024816083900598208,
+      "corners_crease_energy_J": 0.0000018161134939910595,
+      "corners_mean_abs_offset_deg": 14.23532301029608,
+      "chimney_crease_energy_J": 9.71524183854434e-7,
+      "chimney_mean_abs_offset_deg": 14.03101468067928,
+      "eaves_crease_energy_J": 0.0000012663842977942551,
+      "eaves_mean_abs_offset_deg": 11.487911369253464,
+      "hips_crease_energy_J": 0.0000023889085489404283,
+      "hips_mean_abs_offset_deg": 22.429066473605396,
+      "glue_crease_energy_J": 0.000008489957689677464,
+      "glue_mean_abs_offset_deg": 39.34947439686576,
+      "backdrop_crease_energy_J": 0.000009883195686340562,
+      "backdrop_mean_abs_offset_deg": 34.390594579583386,
+      "front_corner_rigid_opening_deg": 75.52248781407008,
+      "front_corner_opening_deg": 75.79339450468277,
+      "front_corner_change_vs_off_deg": 0.16299522985664794,
+      "front_corner_change_vs_rigid_deg": 0.2709066906126907,
+      "back_corner_rigid_opening_deg": 75.5224878140698,
+      "back_corner_opening_deg": 75.54528648342821,
+      "back_corner_change_vs_off_deg": 0.06913643430154082,
+      "back_corner_change_vs_rigid_deg": 0.022798669358408574,
+      "front_hip_rigid_opening_deg": 97.18075578145829,
+      "front_hip_opening_deg": 97.67953203551824,
+      "front_hip_change_vs_off_deg": 0.34953069087366373,
+      "front_hip_change_vs_rigid_deg": 0.49877625405994763,
+      "back_hip_rigid_opening_deg": 97.18075578145834,
+      "back_hip_opening_deg": 97.42482289634363,
+      "back_hip_change_vs_off_deg": 0.27959250881352204,
+      "back_hip_change_vs_rigid_deg": 0.24406711488528288,
+      "backdrop_ridge_rigid_opening_deg": 75.52248781407008,
+      "backdrop_ridge_opening_deg": 75.5841636826908,
+      "backdrop_ridge_change_vs_off_deg": -0.08204569834830977,
+      "backdrop_ridge_change_vs_rigid_deg": 0.06167586862072483,
+      "house_corner_top_sag_mm": 0.029849246496179593,
+      "house_corner_top_drop_mm": 0.026806467876207274,
+      "house_back_top_sag_mm": 0.1655298221592495,
+      "house_back_top_drop_mm": -0.008460955008671167,
+      "roof_apex_front_sag_mm": 0.12290488396257912,
+      "roof_apex_front_drop_mm": 0.07120901473414709,
+      "roof_apex_back_sag_mm": 0.3043487152552159,
+      "roof_apex_back_drop_mm": 0.19397439131253746,
+      "chimney_top_sag_mm": 0.17685646943797753,
+      "chimney_top_drop_mm": 0.08947527248878706,
+      "backdrop_top_left_sag_mm": 1.955702646586916,
+      "backdrop_top_left_drop_mm": 0.6324186193713416,
+      "backdrop_top_right_sag_mm": 1.2850954964300796,
+      "backdrop_top_right_drop_mm": 0.4021849809117267,
+      "max_displacement_from_rigid_mm": 2.0059747993556214,
+      "max_displacement_from_off_mm": 0.24264324152038397,
+      "max_pin_drift_m": 0,
+      "min_triangle_area_m2": 0.000006368354733557021,
+      "free_hinge_vertices": 460,
+      "crease_segments": 208,
+      "max_free_crease_gradient_N": 0.00044116670380600707,
+      "finite_page_penetration_m": 0,
+      "finite_page_penetrating_vertices": 0,
+      "max_crease_probe_fd_error_N": 8.191026524585754e-13,
+      "scaled_crease_probe_fd_error": 1.934238162061069e-9,
+      "max_combined_fd_error_N": 5.408137334951733e-12
+    }
+  ]
+}

@@ -47,7 +47,7 @@ test('Butterfly n=2 OFF and ON reproduce all saved converged cases',()=>{
     let off;
     for(const stiffness of [0,k]) {
       const expected=saved.records.find(r=>r.subdivisions_per_base_edge===2&&r.book_opening_deg===angle&&r.crease_stiffness_N_rad2===stiffness);
-      const result=equilibrium(mesh,{...material,crease_stiffness_N_rad2:stiffness},settings);
+      const result=equilibrium(mesh,{...material,crease_stiffness_N_rad2:stiffness},{...settings,preconditioner:'none'}); // saved records: unpreconditioned solver
       assert.ok(result.converged);
       const report=makeReport(config,angle,mesh,{...material,crease_stiffness_N_rad2:stiffness},settings,result,0);
       assert.equal(JSON.parse(JSON.stringify(report)).material.crease_stiffness_N_rad2,stiffness);
@@ -105,8 +105,15 @@ test('comparison renders each angle independently and gates the difference',()=>
   const comparisonValues=[{},{},{}], comparisonStatus={};
   const paths=[];
   const comparisonArcs=[0,1].map(i=>({setAttribute:(_name,path)=>{paths[i]=path;}}));
+  // Box rows render only for the boxes geometry; the arcs feature box 3.
+  const geometrySelector={value:'triangle'}, rows=[];
+  const boxRows={replaceChildren:(...children)=>{rows.splice(0,rows.length,...children.map(c=>c.textContent));}};
+  const document={createElement:()=>({})};
+  const configs={boxes:{geometry:{boxes:[{},{},{}]}}};
+  const featured=value=>Array.isArray(value)?value[2]:value;
+  const rowLabel=b=>geometrySelector.value==='pyramid'?['Left cube','Right cube','Top cube','Back cube'][b]:`Box ${b+1}`;
   const render=runInNewContext(source.slice(start,end)+'showComparison',
-    {comparisonValues,comparisonStatus,comparisonArcs,dihedralArc,signedAngleDifference});
+    {comparisonValues,comparisonStatus,comparisonArcs,dihedralArc,signedAngleDifference,geometrySelector,boxRows,document,configs,featured,rowLabel});
   const off=-139.45*Math.PI/180,on=-139.34*Math.PI/180;
   const values=()=>comparisonValues.map(value=>value.textContent);
   render('Crease ON: Converged · Crease OFF: Solving',null,on);
@@ -125,4 +132,18 @@ test('comparison renders each angle independently and gates the difference',()=>
   render('Pending');
   assert.deepEqual(values(),['—','—','—']);
   assert.deepEqual(paths,['','']);
+  assert.equal(boxRows.hidden,true);
+  geometrySelector.value='boxes';
+  const deg=d=>d*Math.PI/180;
+  render('Boxes',[89.09,84.62,83.37].map(deg),[89.16,85.31,84.33].map(deg));
+  assert.deepEqual(values(),['83.37°','84.33°','+0.96°']);
+  assert.deepEqual(paths,[dihedralArc(deg(83.37),45),dihedralArc(deg(84.33),135)]);
+  assert.equal(boxRows.hidden,false);
+  assert.deepEqual(rows,['Box 1 · OFF 89.09° · ON 89.16° · Δ +0.07°','Box 2 · OFF 84.62° · ON 85.31° · Δ +0.69°','Box 3 · OFF 83.37° · ON 84.33° · Δ +0.96°']);
+  render('Boxes OFF only',[89.09,84.62,83.37].map(deg));
+  assert.deepEqual(rows[2],'Box 3 · OFF 83.37° · ON — · Δ —');
+  geometrySelector.value='pyramid';
+  render('Pyramid',[59.98,59.98,59.86].map(deg),[60.04,60.04,60.14].map(deg));
+  assert.deepEqual(values(),['59.86°','60.14°','+0.28°']);
+  assert.deepEqual(rows,['Left cube · OFF 59.98° · ON 60.04° · Δ +0.06°','Right cube · OFF 59.98° · ON 60.04° · Δ +0.06°','Top cube · OFF 59.86° · ON 60.14° · Δ +0.28°']);
 });

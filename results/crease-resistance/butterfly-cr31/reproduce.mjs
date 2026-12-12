@@ -36,7 +36,7 @@ const cases=args.length?[args]:[2,4,8].flatMap(n=>[60,90,120].map(angle=>[n,angl
 for(const [n,angle] of cases) run(n,angle);
 
 function run(n,angle) {
- const mat={...production.defaultMaterial,...c.material_defaults}, settings={...production.defaultSolver,...c.solver_settings};
+ const mat={...production.defaultMaterial,...c.material_defaults}, settings={...production.defaultSolver,...c.solver_settings,preconditioner:'none'}; // as recorded
  const k=3e-4, gravity=[0,0,-9.81];
  const vector=(x,i)=>x.slice(i*3,i*3+3);
  const minus=(a,b)=>a.map((x,i)=>x-b[i]);
