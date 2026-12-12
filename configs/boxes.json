@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "parallel-fold-boxes-001",
+  "model": "rigid_parallel_fold",
+  "units": "SI",
+  "frame": "spine_y_symmetric_pages_z_up",
+  "geometry": {
+    "description": "Each box is a separate strip glued on top of the whole pages. Its top hinges on the back (left) page at height_m, its front hinges on the floor (right) page at depth_m and the two faces meet at a free corner fold. Glue tabs of glue_tab_m lie flat on the pages beyond each page fold.",
+    "glue_tab_m": 0.008,
+    "boxes": [
+      { "name": "short", "y_start_m": 0.0, "width_m": 0.030, "height_m": 0.025, "depth_m": 0.030 },
+      { "name": "tall", "y_start_m": 0.042, "width_m": 0.020, "height_m": 0.060, "depth_m": 0.028 },
+      { "name": "wide", "y_start_m": 0.074, "width_m": 0.040, "height_m": 0.040, "depth_m": 0.060 }
+    ]
+  },
+  "material": {},
+  "opening_angles_deg": [0, 30, 60, 90, 120, 150, 180],
+  "mounting": "parallel_fold",
+  "mesh_resolution": 4
+}

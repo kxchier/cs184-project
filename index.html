@@ -18,7 +18,7 @@
     </section>
     <aside>
       <label for="geometry-type">Geometry</label>
-      <select id="geometry-type"><option value="triangle">Triangular V-fold</option><option value="butterfly">Butterfly · raised wings</option><option value="linkage">Kite · slider and lever</option></select>
+      <select id="geometry-type"><option value="triangle">Triangular V-fold</option><option value="butterfly">Butterfly · raised wings</option><option value="linkage">Kite · slider and lever</option><option value="boxes">Parallel-fold boxes · three boxes</option><option value="pyramid">Box pyramid · tumbling blocks</option><option value="eiffel">Eiffel Tower · crossing fins</option><option value="fins">Hollow fins · row of V-folds</option><option value="bird">Flapping bird · X-square strip</option><option value="house">House · chimney smoke tab</option></select>
       <div id="triangle-attachment-controls">
         <label for="attachment-angle">Attachment angle (β)</label>
         <select id="attachment-angle"><option value="30" selected>30°</option><option value="45">45°</option></select>
@@ -31,11 +31,11 @@
       <p id="solver-status" role="status">Rigid baseline · prescribed geometry</p>
       <p id="butterfly-crease-note" class="muted" hidden></p>
       <p id="crease-controls" hidden>
-        Ridge crease stiffness <output id="crease-stiffness">0 N/rad²</output><br>
+        <span id="crease-controls-label">Ridge crease stiffness</span> <output id="crease-stiffness">0 N/rad²</output><br>
         <kbd>[</kbd> decrease · <kbd>]</kbd> increase · <kbd>0</kbd> reset
       </p>
       <section id="crease-comparison" hidden aria-label="Tip-adjacent ridge dihedral">
-        <p>Tip-adjacent O–C ridge dihedral</p>
+        <p id="crease-comparison-title">Tip-adjacent O–C ridge dihedral</p>
         <svg viewBox="0 0 180 74" width="180" height="74" aria-hidden="true">
           <path id="crease-off-arc" fill="none" stroke="#52616b" stroke-width="2"/>
           <path id="crease-on-arc" fill="none" stroke="#52616b" stroke-width="2"/>
@@ -48,6 +48,7 @@
           <div>Crease OFF · <span id="crease-off">—</span></div>
           <div>Crease ON · <span id="crease-on">—</span></div>
           <div>Difference (ON − OFF) · <span id="crease-difference">—</span></div>
+          <div id="crease-box-values" hidden></div>
           <div id="crease-comparison-status"></div>
         </div>
       </section>
@@ -83,6 +84,13 @@
         <p id="linkage-readout" class="muted" aria-live="polite"></p>
         <p id="linkage-paper-readout" class="muted" hidden></p>
       </section>
+      <div id="tab-controls" hidden>
+        <h2>Smoke tab</h2>
+        <p class="muted"><kbd>↑</kbd> / <kbd>↓</kbd> push / pull the tab</p>
+        <label for="tab-push">Tab pushed in <output id="tab-value">0 mm</output></label>
+        <input id="tab-push" type="range" min="0" max="1" step="any" value="0">
+        <div class="endpoints"><span>out · smoke hidden</span><span>in · smoke up</span></div>
+      </div>
       <button id="reset" type="button">Reset camera</button>
       <details id="material-settings"><summary>Material & solver settings</summary>
         <label for="material-preset">Material preset</label>
@@ -107,14 +115,14 @@
       <button id="export-json" type="button">Export JSON</button>
       <button id="export-csv" type="button">Export CSV</button>
       <h2 id="panel-legend-title">The folds</h2>
-      <ul id="panel-legend" class="legend"><li><i class="left"></i>Left wing</li><li><i class="right"></i>Right wing</li><li><i class="hinge"></i><span id="fold-description">Hinges O–L, O–R, O–C</span></li></ul>
+      <ul id="panel-legend" class="legend"><li><i class="left"></i><span id="legend-left">Left wing</span></li><li><i class="right"></i><span id="legend-right">Right wing</span></li><li><i class="hinge"></i><span id="fold-description">Hinges O–L, O–R, O–C</span></li></ul>
       <details><summary>Measurements & model notes</summary>
       <label class="check" id="panel-label-control"><input id="show-labels" type="checkbox" checked> Show landmark labels</label>
       <p id="panel-landmark-note">O: spine origin · L/R: triangle attachment tips or butterfly lower tips · C: body crease tip<br>IL/IR: panel interiors · FL/FR: free-edge midpoints<br>BL/BR: butterfly outer tips (butterfly only)</p>
       <h2>Landmarks · metres</h2>
       <table><thead><tr><th>ID</th><th>x</th><th>y</th><th>z</th></tr></thead><tbody id="coordinates"></tbody></table>
       <h2>Reference frame</h2>
-      <p>+x: right page · +y: spine · +z: up<br>Gravity: (0, 0, −9.81) m/s²</p>
+      <p>+x: right page · +y: spine · +z: up<br>Boxes: back = left page, floor = right page; strips glued on top<br>Pyramid: outer front faces hinged on the pages at 45° to the spine<br>Tower: front legs' feet glued on the same 45° lines<br>Fins: half-bases glued in a V across the spine<br>Bird: bottom (right) page fixed flat in z = 0; the top page turns through the book angle<br>House: front walls glued on the 45° lines; smoke strip under the right page<br>Gravity: (0, 0, −9.81) m/s²</p>
       <p id="geometry"></p>
       <p id="linkage-landmark-note" hidden>A · page anchor, S · slider, P · pivot, H · pushrod joint, K · kite centre, M · flexible strip midpoint, B · flyer hinge</p>
       <p id="panel-limit-note" class="muted">Zero-thickness surfaces. At 0° panels coincide; at 180° panels lie on the pages. These are ideal kinematic limits.</p>

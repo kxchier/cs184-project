@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "name": "hollow-fins-001",
+  "model": "rigid_hollow_fins",
+  "units": "SI",
+  "frame": "spine_y_symmetric_pages_z_up",
+  "geometry": {
+    "description": "A row of hollow triangles along the spine, each folded in half along its altitude (the ridge). Each half-base is glued to its page along a line leaving the spine point y_m at glue_angle_deg to the spine, so every fin is a V-fold opening toward +y. ridge_angle_deg is the paper angle between half-base and ridge (90: the ridge stands vertical at 180 degrees; above 90 it leans back toward -y). Each fin may set its own half_base_m, glue_angle_deg and ridge_angle_deg; the geometry-level values are the defaults. As in the reference the row fans out: the first fins lean hard toward -y with narrow V's and long half-bases that reach far across the pages; the last stand nearly upright with wider V's and short half-bases. band_m is the width of the paper outline; glue tabs of glue_tab_m lie flat on the pages outside each V. Heights rise and fall in an arch.",
+    "half_base_m": 0.03,
+    "glue_angle_deg": 30.0,
+    "ridge_angle_deg": 90.0,
+    "band_m": 0.004,
+    "glue_tab_m": 0.006,
+    "fins": [
+      { "y_m": 0.012, "height_m": 0.05, "half_base_m": 0.08, "glue_angle_deg": 20.0, "ridge_angle_deg": 125.0 },
+      { "y_m": 0.024, "height_m": 0.068, "half_base_m": 0.075, "glue_angle_deg": 21.75, "ridge_angle_deg": 120.88 },
+      { "y_m": 0.036, "height_m": 0.083, "half_base_m": 0.07, "glue_angle_deg": 23.5, "ridge_angle_deg": 116.75 },
+      { "y_m": 0.048, "height_m": 0.094, "half_base_m": 0.065, "glue_angle_deg": 25.25, "ridge_angle_deg": 112.62 },
+      { "y_m": 0.06, "height_m": 0.1, "half_base_m": 0.06, "glue_angle_deg": 27.0, "ridge_angle_deg": 108.5 },
+      { "y_m": 0.072, "height_m": 0.094, "half_base_m": 0.055, "glue_angle_deg": 28.75, "ridge_angle_deg": 104.38 },
+      { "y_m": 0.084, "height_m": 0.083, "half_base_m": 0.05, "glue_angle_deg": 30.5, "ridge_angle_deg": 100.25 },
+      { "y_m": 0.096, "height_m": 0.068, "half_base_m": 0.045, "glue_angle_deg": 32.25, "ridge_angle_deg": 96.12 },
+      { "y_m": 0.108, "height_m": 0.05, "half_base_m": 0.04, "glue_angle_deg": 34.0, "ridge_angle_deg": 92.0 }
+    ]
+  },
+  "material": {},
+  "opening_angles_deg": [0, 30, 60, 90, 120, 150, 180],
+  "mounting": "hollow_fins",
+  "mesh_resolution": 2,
+  "default_opening_deg": 180,
+  "crease_rest_opening_deg": 180,
+  "material_defaults": {
+    "bending_stiffness_N_m": 0.0005
+  },
+  "solver_settings": {
+    "max_iterations": 16000
+  }
+}

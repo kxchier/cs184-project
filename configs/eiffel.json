@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "name": "eiffel-tower-001",
+  "model": "rigid_eiffel_lattice",
+  "units": "SI",
+  "frame": "spine_y_symmetric_pages_z_up",
+  "geometry": {
+    "description": "Eiffel Tower standing on the spine of a 180-degree spread. A square base tube with four corner legs and an arch, two crossing tapered fins (an X in plan) carrying the tower silhouette, platform boxes at the second and third levels, and a single-fin spire. Front-wall feet are glued along two 45-degree hinge lines, one per page. Levels follow the real tower at about 1:2500 (324 m to 0.13 m). Widths without units are fractions of base_m.",
+    "base_m": 0.05,
+    "spine_offset_m": 0.03,
+    "glue_tab_m": 0.008,
+    "foot_width": 0.3,
+    "arch_half_width": 0.2,
+    "arch_top_m": 0.016,
+    "level1_m": 0.023,
+    "level2_m": 0.0465,
+    "platform_width": 0.45,
+    "platform_height_m": 0.012,
+    "level3_m": 0.111,
+    "level3_width": 0.12,
+    "level3_box_m": 0.006,
+    "height_m": 0.13,
+    "top_width": 0.06
+  },
+  "material": {},
+  "opening_angles_deg": [0, 30, 60, 90, 120, 150, 180],
+  "mounting": "eiffel_lattice",
+  "mesh_resolution": 4,
+  "default_opening_deg": 180,
+  "crease_rest_opening_deg": 180,
+  "material_defaults": {
+    "bending_stiffness_N_m": 0.0005
+  },
+  "solver_settings": {
+    "lbfgs_history": 40,
+    "max_iterations": 30000
+  }
+}

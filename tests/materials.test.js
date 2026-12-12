@@ -47,6 +47,7 @@ test('geometry entry restores Butterfly defaults and preserves explicit presets'
     const element = id => {
         if (!fields.has(id)) fields.set(id, {
             value: '',
+            querySelector: () => element('flexible-option'),
             handlers: new Map(),
             addEventListener(type, handler) { this.handlers.set(type, handler); },
             emit(type) { this.handlers.get(type)(); },
@@ -63,6 +64,7 @@ test('geometry entry restores Butterfly defaults and preserves explicit presets'
     runInNewContext(source.slice(start, end) + '\napplyMaterialPreset(config);\nexpose(() => materialPreset);', {
         document: { querySelector: selector => element(selector.slice(1)), getElementById: element },
         materialPresets, defaultMaterial, config, butterflyConfig,
+        configs: { triangle: config, butterfly: butterflyConfig }, modelMode: element('model-mode'),
         geometrySelector: geometry, resolutionSelector: resolution,
         creasePreset: { triangle: 0, butterfly: 0 }, exact: { value: '90' },
         update: angle => updates.push(angle), resetCamera() {},
