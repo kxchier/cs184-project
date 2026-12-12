@@ -17,7 +17,7 @@ test('rest preconditioner inverts the exact Hessian of a crease-free triangle at
   assert.ok(Math.max(...back.map((a, i) => Math.abs(a - v[i]))) < 1e-4 * Math.max(...v.map(Math.abs)));
 });
 
-test('paper and latex presets converge on the folded models at 90°', () => {
+test('rest-Hessian preconditioning converges with paper and latex presets at 90°', () => {
   for (const [type, file, presets] of [
     ['boxes', 'boxes', ['tissue', 'printer', 'cardstock', 'latex-medium']],
     ['house', 'house', ['tissue', 'printer', 'cardstock', 'latex-medium']],
@@ -26,7 +26,7 @@ test('paper and latex presets converge on the folded models at 90°', () => {
     const config = load(file), mesh = buildMesh(config, 90, config.mesh_resolution ?? 2, type);
     for (const preset of presets) {
       const material = { ...defaultMaterial, ...config.material_defaults, ...materialPresets[preset] };
-      const result = equilibrium(mesh, material, { ...defaultSolver, ...config.solver_settings });
+      const result = equilibrium(mesh, material, { ...defaultSolver, ...config.solver_settings, preconditioner: 'rest_hessian' });
       assert.ok(result.converged, `${type} ${preset}: ${result.reason} ${result.residual_N_m2}`);
     }
   }
