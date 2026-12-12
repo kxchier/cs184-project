@@ -13,7 +13,6 @@ test('zero stiffness preserves energies, gradients, and complete equilibrium res
   const zero = {...material, crease_stiffness_N_rad2: 0};
   for (const angle of [60, 90, 120]) {
     const mesh = buildMesh(config, angle);
-    // Legacy meshes need no crease metadata on the original path.
     const {creases, restDihedral, ...legacyMesh} = mesh;
     const x = mesh.reference.map((v, i) => v + 1e-4 * Math.sin(i));
     assert.deepEqual(evaluate(mesh, x, zero), evaluate(legacyMesh, x, defaultMaterial));

@@ -141,7 +141,7 @@ export function buildMesh(config, angle, resolution = 4, geometryType = 'triangl
     outline_uv:geometryType==='butterfly'?butterflyOutline.map(p=>p.map(v=>v/100)):[[0,0],[1,0],[0,1]]};
 }
 
-// The declared edge orders the hinge. Its left face traverses b to a.
+// For edge [a, b], the left face runs b to a unless a legacy pair sets the order.
 export function registerCreases({reference,triangles,edges}, declarations, rest=undefined) {
   const seen=new Set();
   const validVertex=id=>Number.isInteger(id)&&id>=0&&3*id+2<reference.length;
@@ -206,8 +206,7 @@ function buildBoxMesh(config, angle, resolution) {
     const a=line[t],adjacent=edges.get([Math.min(a,b),Math.max(a,b)].join(','));
     return {edge:[a,b],box,fold,[legacyOrientation]:true,facePair:panels.map(panel=>adjacent.find(f=>f.panel===panel)?.ti)};
   })));
-  // Box strips have panel numbers shared by all boxes. Triangle indices
-  // identify their incident material faces without welding separate boxes.
+  // Use triangle indices as face IDs because box strips reuse panel numbers.
   const faces=topology.triangles.map((triangle,face)=>({...triangle,face}));
   const creases=registerCreases({reference,triangles:faces,edges},declarations,rest);
   return {openingAngle:angle,resolution,mounting:'parallel_fold',geometry_type:'boxes',reference,triangles:topology.triangles,membranes,bends,areas,creases,corner_probes:topology.corner_probes,
@@ -229,16 +228,14 @@ function buildLatticeMesh(topologyOf, config, angle, resolution, mounting, geome
   const legacyFolds=topology.folds??[];
   const needsRest=legacyFolds.length||declarations.some(hinge=>hinge.rest_rad===undefined);
   const rest=needsRest?topologyOf(config,restOpening,resolution).vertices:undefined;
-  // Legacy lattice declarations order joined faces by panel. Retain that
-  // signed convention when passing the explicit pair to the shared validator.
+  // Preserve the sign of legacy fold angles by keeping panel order.
   const segments=legacyFolds.flatMap(({line,box,fold,faces})=>line.slice(1).map((b,t)=>{
     const a=line[t], adjacent=edges.get([Math.min(a,b),Math.max(a,b)].join(','))??[];
     const ordered=adjacent.filter(f=>faces.includes(topology.triangles[f.ti].face)).sort((u,v)=>u.panel-v.panel);
     if(ordered.length!==2) throw Error('Ambiguous crease face pair');
     return {edge:[a,b],[legacyOrientation]:true,facePair:ordered.map(f=>topology.triangles[f.ti].face),box,fold};
   }));
-  // A cross-panel triangulation edge alone is not proof of a physical fold.
-  // Only explicit edges or the model's tagged physical fold paths are consumed.
+  // Panel boundaries alone do not identify physical folds.
   const creases=registerCreases({reference,triangles:topology.triangles,edges},
     [...segments,...declarations],rest);
   return {openingAngle:angle,resolution,mounting,geometry_type:geometryType,reference,triangles:topology.triangles,membranes,bends,areas,creases,
@@ -311,8 +308,7 @@ function dihedral(a,b,c,d) {
   const e=sub(b,a), u=sub(c,a), v=sub(d,a);
   const l=cross(u,e), r=cross(e,v);
   const le=norm(e), ll=norm(l), lr=norm(r);
-  // Reject hinges whose direction or face normal has collapsed at the
-  // local edge scale. This is a relative floating-point guard, in SI units.
+  // Reject collapsed hinge edges and face normals relative to the local geometry scale.
   const scale=Math.max(le,norm(u),norm(v));
   const tolerance=32*Number.EPSILON;
   if(!Number.isFinite(scale) || !Number.isFinite(ll) || !Number.isFinite(lr) ||
