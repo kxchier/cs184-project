@@ -76,7 +76,49 @@ reach k = 0.0003 N/rad². The comparison panel then shows the same corner-fold
 openings live. Browser results can differ from these Node.js records by a few
 thousandths of a degree, within the force tolerance.
 
-`tests/boxes.test.js` replays the three n=2 pairs against the saved records.
-It uses tolerances of 1e-3° for corner openings and 1e-9 J for crease energy,
-not exact iteration counts, so it tolerates floating-point differences between
-machines.
+## Historical replay and tight regression
+
+The original n=2 replay uses the archived material, gravity, and solver
+settings, including unpreconditioned L-BFGS and a 0.005 N/m² force tolerance.
+The test requires the archived convergence status and crease-energy agreement
+within 1e-9 J. It reports every corner difference at or above 0.001° as a
+historical diagnostic. The archived JSON and CSV retain the original values.
+
+On Node 24.22.3 the exact historical source and the integrated solver reach
+identical unpreconditioned endpoints across the six cases. Those endpoints
+differ from the archive by +0.002637° and +0.003241° for Boxes 2 and 3 at 60°
+with crease ON, and by +0.001230° for Box 2 at 120° with crease ON. The archive
+records Node 22.20.0, which was unavailable for this comparison. The origin
+of the historical difference remains unresolved. Meeting the force tolerance
+does not guarantee an angle error below 0.001°.
+
+The separate tight angle reference in `tests/boxes.test.js` uses the same six
+inputs. To reproduce it from the repository root, use `node --input-type=module`
+and run:
+
+```js
+import {readFileSync} from 'node:fs';
+import {buildMesh, equilibrium, measureCornerOpenings} from './viewer/flexible.js';
+
+const load = path => JSON.parse(readFileSync(path));
+const config = load('configs/boxes.json');
+const {configuration: fixture} = load('results/crease-resistance/boxes-cr1/measurements.json');
+for (const angle of [60, 90, 120]) for (const k of [0, 0.0003]) {
+  const mesh = buildMesh(config, angle, 2, 'boxes');
+  const result = equilibrium(mesh, {...fixture.material, crease_stiffness_N_rad2: k},
+    {...fixture.settings, preconditioner: 'rest_hessian', residual_tolerance_N_m2: 1e-6},
+    fixture.gravity_m_s2);
+  if (!result.converged) throw Error(result.reason);
+  console.log(angle, k, measureCornerOpenings(mesh, result.positions)
+    .map(value => (value * 180 / Math.PI).toFixed(8)));
+}
+```
+
+The reference agrees across Node 24.22.3 and 24.24.0. With the rest-Hessian
+path at 1e-5 N/m² the largest change across the 18 angles was below 4e-7°.
+Unpreconditioned solutions at 1e-5 N/m² agreed with the reference to within
+1.5e-5°. The test uses this second route and keeps the original 0.001° angle
+threshold. The margin is empirical and applies to this matrix. The test also
+checks force convergence, finite coordinates and objective values, and exact
+pins. It does not guarantee a unique minimum, physical calibration, or
+agreement with the legacy angle endpoints on other runtimes.
