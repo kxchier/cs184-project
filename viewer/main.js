@@ -598,7 +598,6 @@ async function start() {
       renderMesh(mesh,mesh.reference);
       let result={positions:mesh.reference,iterations:0,residual_N_m2:0,converged:true,reason:'prescribed_geometry'};
       const flexible=modelMode.value==='flexible';let computationMs=0;
-      // Config and resolution determine the reference mesh and its pins.
       const baselineKey=compare?JSON.stringify([geometryType,activeConfig,angle,resolution,material,solverSettings,gravity]):null;
       if(creaseOn&&baseline?.key===baselineKey&&baseline.result.converged) {
         cachedOffAngle=measureCrease(mesh,baseline.result.positions);

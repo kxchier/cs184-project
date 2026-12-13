@@ -144,8 +144,7 @@ test('box crease gradient matches central differences on free hinge coordinates'
  }
 });
 
-// Use the archive's inputs explicitly so changes to production defaults do not
-// change the experiment. The original angular comparison is still reported.
+// Replay the archived inputs. Angle drift is reported as a diagnostic.
 const legacySolver={...saved.configuration.settings,preconditioner:'none'};
 const replayGravity=saved.configuration.gravity_m_s2;
 const replayMaterial=stiffness=>({...saved.configuration.material,crease_stiffness_N_rad2:stiffness});
